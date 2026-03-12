@@ -1,0 +1,198 @@
+{
+  "project_name": "KodeMamas",
+  "design_philosophy": {
+    "theme_name": "Ubuntu Vibrance",
+    "core_values": [
+      "Community-First",
+      "Accessible Excellence",
+      "Warmth & Encouragement",
+      "Low-Data Efficiency"
+    ],
+    "mood_board": {
+      "emotional_tone": "Warm, encouraging, simple, celebratory.",
+      "visual_style": "High contrast, earthy tones with vibrant accents, rounded friendly shapes.",
+      "cultural_inspiration": "African textiles (Shweshwe, Kente) patterns for subtle backgrounds, vibrant marketplace colors."
+    }
+  },
+  "typography": {
+    "font_family": {
+      "headings": "Fredoka, sans-serif",
+      "body": "Nunito, sans-serif",
+      "code": "Fira Code, monospace"
+    },
+    "scale": {
+      "h1": "text-3xl md:text-4xl font-bold tracking-tight",
+      "h2": "text-2xl md:text-3xl font-semibold",
+      "h3": "text-xl md:text-2xl font-semibold",
+      "body_lg": "text-lg leading-relaxed",
+      "body_base": "text-base leading-relaxed",
+      "caption": "text-sm text-muted-foreground",
+      "button": "text-base font-bold uppercase tracking-wide"
+    },
+    "installation": "Import from Google Fonts: Fredoka (400, 600, 700), Nunito (400, 600, 700), Fira Code (400)."
+  },
+  "colors": {
+    "palette": {
+      "primary": {
+        "DEFAULT": "#E76F51",
+        "foreground": "#FFFFFF",
+        "description": "Burnt Orange - Used for primary actions (Start, Login, Submit), active states."
+      },
+      "secondary": {
+        "DEFAULT": "#2A9D8F",
+        "foreground": "#FFFFFF",
+        "description": "Teal/Turquoise - Used for success states, progress bars, 'safe' actions."
+      },
+      "accent": {
+        "DEFAULT": "#E9C46A",
+        "foreground": "#264653",
+        "description": "Mustard Yellow - Used for gamification elements (stars, badges, XP, streaks)."
+      },
+      "background": {
+        "DEFAULT": "#F4F1DE",
+        "paper": "#FFFFFF",
+        "description": "Warm Sand/Beige - Main app background. Easier on eyes than pure white."
+      },
+      "text": {
+        "primary": "#264653",
+        "secondary": "#5F6C7B",
+        "description": "Dark Charcoal - High contrast text for readability."
+      },
+      "feedback": {
+        "success": "#2A9D8F",
+        "warning": "#E9C46A",
+        "error": "#E63946"
+      }
+    },
+    "gradients": {
+      "primary": "bg-gradient-to-r from-[#E76F51] to-[#F4A261]",
+      "gamification": "bg-gradient-to-br from-[#E9C46A] to-[#F4A261]"
+    }
+  },
+  "layout": {
+    "grid_system": {
+      "mobile": "grid-cols-1 gap-4 p-4",
+      "desktop": "md:grid-cols-12 md:gap-8 md:p-8 md:max-w-5xl md:mx-auto"
+    },
+    "container": "container mx-auto px-4 sm:px-6 lg:px-8",
+    "spacing": {
+      "section_gap": "gap-8 md:gap-12",
+      "card_padding": "p-6",
+      "touch_target": "min-h-[44px] min-w-[44px]"
+    },
+    "z_index": {
+      "modal": 50,
+      "dropdown": 40,
+      "sticky_nav": 30,
+      "overlay": 20
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-white hover:bg-primary/90 rounded-full px-8 py-3 shadow-lg transition-transform active:scale-95 font-bold",
+      "secondary": "bg-secondary text-white hover:bg-secondary/90 rounded-full px-6 py-2 shadow-md transition-transform active:scale-95",
+      "outline": "border-2 border-primary text-primary hover:bg-primary/10 rounded-full px-6 py-2 font-bold",
+      "ghost": "hover:bg-accent/20 text-text-primary rounded-lg px-4 py-2"
+    },
+    "cards": {
+      "base": "bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden",
+      "interactive": "bg-white rounded-2xl shadow-sm hover:shadow-md transition-shadow border border-stone-200 cursor-pointer active:scale-[0.99]",
+      "lesson": "bg-white rounded-xl border-l-4 border-l-primary shadow-sm p-4"
+    },
+    "inputs": {
+      "base": "w-full rounded-xl border-2 border-stone-200 bg-stone-50 px-4 py-3 text-lg focus:border-primary focus:ring-0 transition-colors placeholder:text-stone-400",
+      "code_editor": "font-mono bg-[#264653] text-white p-4 rounded-xl border-none shadow-inner"
+    },
+    "navigation": {
+      "bottom_bar": "fixed bottom-0 left-0 right-0 bg-white border-t border-stone-200 h-16 flex justify-around items-center z-30 pb-safe",
+      "active_item": "text-primary flex flex-col items-center gap-1",
+      "inactive_item": "text-stone-400 flex flex-col items-center gap-1 hover:text-primary/70"
+    },
+    "gamification": {
+      "progress_bar": "h-4 w-full bg-stone-200 rounded-full overflow-hidden",
+      "progress_fill": "h-full bg-secondary transition-all duration-500 ease-out",
+      "badge": "w-16 h-16 rounded-full bg-accent flex items-center justify-center shadow-lg border-4 border-white"
+    }
+  },
+  "assets": {
+    "icons": {
+      "library": "lucide-react",
+      "style": "stroke-width={2.5} size={24}",
+      "usage": "Use bold, simple icons. Avoid thin strokes."
+    },
+    "images": {
+      "hero_landing": {
+        "url": "https://images.unsplash.com/photo-1761370981036-a08246d32c7d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwxfHxBZnJpY2FuJTIwd29tYW4lMjB1c2luZyUyMHNtYXJ0cGhvbmUlMjBsZWFybmluZ3xlbnwwfHx8fDE3NzMzMzk1OTR8MA&ixlib=rb-4.1.0&q=85",
+        "alt": "Woman joyfully learning on mobile phone",
+        "position": "Hero section background or main image"
+      },
+      "community_gathering": {
+        "url": "https://images.unsplash.com/photo-1758525223990-6031f8cfffbf?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NjZ8MHwxfHNlYXJjaHwzfHxBZnJpY2FuJTIwd29tZW4lMjBjb21tdW5pdHklMjBtZWV0aW5nJTIwaGFwcHklMjB0YWxraW5nfGVufDB8fHx8MTc3MzMzOTYyMXww&ixlib=rb-4.1.0&q=85",
+        "alt": "Community of women sharing knowledge",
+        "position": "Community page header"
+      },
+      "coding_classroom": {
+        "url": "https://images.unsplash.com/photo-1771408427146-09be9a1d4535?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwxfHxBZnJpY2FuJTIwZ2lybHMlMjBjb2RpbmclMjBjb21wdXRlciUyMGNsYXNzcm9vbXxlbnwwfHx8fDE3NzMzMzk1OTV8MA&ixlib=rb-4.1.0&q=85",
+        "alt": "Young girls coding in a classroom",
+        "position": "Courses landing page"
+      },
+      "mama_ai_avatar": {
+        "url": "https://images.unsplash.com/photo-1676293038938-e9b489e47587?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzF8MHwxfHNlYXJjaHwxfHxmcmllbmRseSUyMDNkJTIwaWxsdXN0cmF0aW9uJTIwYmxhY2slMjB3b21hbiUyMHRlYWNoZXIlMjBhdmF0YXJ8ZW58MHx8fHwxNzczMzM5NjIyfDA&ixlib=rb-4.1.0&q=85",
+        "alt": "Friendly MamaAI Tutor Avatar",
+        "position": "AI Chat interface"
+      }
+    }
+  },
+  "accessibility": {
+    "contrast": "Ensure at least 4.5:1 contrast ratio for all text. Use dark charcoal on beige/white.",
+    "touch_targets": "All interactive elements must be at least 44x44px.",
+    "screen_readers": "All images must have alt text. Icons should be aria-hidden if decorative.",
+    "reduced_motion": "Respect prefers-reduced-motion. Disable complex animations."
+  },
+  "low_bandwidth_strategy": {
+    "images": "Use lazy loading. Prefer SVGs over PNGs/JPGs where possible. Compress all assets.",
+    "caching": "Implement aggressive caching for course content to support offline mode.",
+    "fonts": "Preload critical fonts. Use font-display: swap."
+  },
+  "universal_guidelines": {
+    "general": [
+      "Avoid 'AI slop' aesthetic (generic centered layouts, uniform styling).",
+      "Create depth through layered design elements with z-index hierarchy.",
+      "Use glass-morphism effects with backdrop filters sparingly (mobile performance warning).",
+      "Do NOT apply universal transition (e.g., transition: all).",
+      "Do NOT center align the app container text-align globally.",
+      "Every interaction needs micro-animations (hover, press, focus).",
+      "Use 2-3x more spacing than feels comfortable (Generous Spacing Philosophy).",
+      "Subtle grain textures or noise overlays can add 'tactile' feel.",
+      "Never use AI assistant Emoji characters (🤖, 🧠, etc.) as primary icons."
+    ],
+    "components": [
+      "Prioritize using pre-existing Shadcn components from src/components/ui.",
+      "Customize Shadcn components to match the 'Ubuntu Vibrance' theme (rounded corners, warm colors).",
+      "Components MUST use named exports.",
+      "Pages MUST use default exports."
+    ],
+    "testing": [
+      "All interactive elements MUST include data-testid attribute.",
+      "Convention: kebab-case, role-based (e.g., login-submit-button)."
+    ]
+  },
+  "page_specifics": {
+    "landing": {
+      "layout": "Hero section with large image + CTA. Mission statement. Features grid.",
+      "key_elements": "Language selector prominently displayed at top."
+    },
+    "dashboard": {
+      "layout": "Bento grid style. Top: Welcome + Streak. Middle: Current Course Card. Bottom: Daily Mission.",
+      "vibe": "High energy, gamified, clear progress indicators."
+    },
+    "lesson": {
+      "layout": "Clean, distraction-free. Top: Progress bar. Center: Content/Code. Bottom: Action bar.",
+      "interaction": "Step-by-step navigation. Immediate feedback on code execution."
+    },
+    "tutor": {
+      "layout": "Chat interface. MamaAI avatar always visible. Suggested questions chips.",
+      "tone": "Supportive, patient, explains like a mother/teacher."
+    }
+  }
+}
