@@ -1,0 +1,117 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Award, BookOpenText, Flame, UserRound } from "lucide-react";
+import { MobileShell } from "@/components/layout/MobileShell";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import api from "@/lib/api";
+import { labelForLanguage } from "@/lib/i18n";
+
+export const ProfilePage = ({ user, setUser, onLogout }) => {
+  const navigate = useNavigate();
+  const [profile, setProfile] = useState(null);
+
+  useEffect(() => {
+    const loadProfile = async () => {
+      const response = await api.get("/profile");
+      setProfile(response.data.user);
+      setUser(response.data.user);
+      localStorage.setItem("kodemamas_user", JSON.stringify(response.data.user));
+    };
+    loadProfile();
+  }, [setUser]);
+
+  const logout = () => {
+    onLogout();
+    navigate("/");
+  };
+
+  return (
+    <MobileShell title="Profile" subtitle="Track your achievements" user={user} onLogout={logout}>
+      <Card className="rounded-2xl border-none shadow-sm" data-testid="profile-summary-card">
+        <CardContent className="space-y-3 p-4">
+          <div className="flex items-center gap-2">
+            <UserRound className="h-5 w-5 text-primary" />
+            <p className="text-lg font-bold" data-testid="profile-name-value">
+              {profile?.name || user?.name}
+            </p>
+          </div>
+          <p className="text-sm text-muted-foreground" data-testid="profile-language-value">
+            Language: {labelForLanguage(profile?.language || user?.language || "en")}
+          </p>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl bg-muted/45 p-2" data-testid="profile-xp-block">
+              <p className="text-xs text-muted-foreground">XP</p>
+              <p className="font-bold text-primary" data-testid="profile-xp-value">
+                {profile?.xp || user?.xp || 0}
+              </p>
+            </div>
+            <div className="rounded-xl bg-muted/45 p-2" data-testid="profile-level-block">
+              <p className="text-xs text-muted-foreground">Level</p>
+              <p className="font-bold text-secondary" data-testid="profile-level-value">
+                {profile?.level || user?.level || "Beginner"}
+              </p>
+            </div>
+            <div className="rounded-xl bg-muted/45 p-2" data-testid="profile-streak-block">
+              <p className="text-xs text-muted-foreground">Streak</p>
+              <p className="flex items-center justify-center gap-1 font-bold" data-testid="profile-streak-value">
+                <Flame className="h-4 w-4 text-orange-500" />
+                {profile?.streak || user?.streak || 0}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-2xl border-none shadow-sm" data-testid="profile-badges-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Award className="h-5 w-5 text-accent-foreground" />
+            Badges
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2" data-testid="profile-badge-list">
+          {(profile?.badges || user?.badges || []).length ? (
+            (profile?.badges || user?.badges || []).map((badge) => (
+              <span key={badge} className="rounded-full bg-accent px-3 py-1 text-xs font-semibold" data-testid={`profile-badge-${badge.replace(/\s+/g, "-").toLowerCase()}`}>
+                {badge}
+              </span>
+            ))
+          ) : (
+            <p className="text-sm text-muted-foreground" data-testid="profile-no-badges-text">
+              No badges yet. Keep learning to unlock your first one.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-2xl border-none shadow-sm" data-testid="profile-courses-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <BookOpenText className="h-5 w-5 text-primary" />
+            Completed courses
+          </CardTitle>
+        </CardHeader>
+        <CardContent data-testid="profile-completed-courses-list">
+          {(profile?.completed_courses || user?.completed_courses || []).length ? (
+            <ul className="list-inside list-disc space-y-1 text-sm">
+              {(profile?.completed_courses || user?.completed_courses || []).map((courseId) => (
+                <li key={courseId} data-testid={`profile-completed-course-${courseId}`}>
+                  {courseId}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground" data-testid="profile-no-courses-text">
+              You have not completed a full course yet.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Button onClick={logout} variant="outline" className="min-h-[44px] w-full rounded-full" data-testid="profile-logout-button">
+        Logout
+      </Button>
+    </MobileShell>
+  );
+};

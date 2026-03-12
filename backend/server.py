@@ -1,89 +1,799 @@
-from fastapi import FastAPI, APIRouter
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import Dict, List, Optional
+import logging
+import os
 import uuid
-from datetime import datetime, timezone
 
+from dotenv import load_dotenv
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
+from motor.motor_asyncio import AsyncIOMotorClient
+from passlib.context import CryptContext
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.middleware.cors import CORSMiddleware
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+mongo_url = os.environ["MONGO_URL"]
+db_name = os.environ["DB_NAME"]
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[db_name]
 
-# Create the main app without a prefix
-app = FastAPI()
+JWT_SECRET = os.environ.get("JWT_SECRET_KEY", "kodemamas-local-secret")
+JWT_ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7
 
-# Create a router with the /api prefix
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+
+app = FastAPI(title="KodeMamas API")
 api_router = APIRouter(prefix="/api")
 
+LANGUAGE_OPTIONS = [
+    {"code": "en", "label": "English"},
+    {"code": "zu", "label": "isiZulu"},
+    {"code": "xh", "label": "isiXhosa"},
+    {"code": "st", "label": "Sesotho"},
+    {"code": "tn", "label": "Setswana"},
+    {"code": "af", "label": "Afrikaans"},
+    {"code": "nso", "label": "Sepedi"},
+    {"code": "ss", "label": "siSwati"},
+    {"code": "ts", "label": "Xitsonga"},
+    {"code": "ve", "label": "Tshivenda"},
+    {"code": "nr", "label": "isiNdebele"},
+]
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+DAILY_MISSIONS = [
+    {"id": "daily-html", "title": "Read one HTML lesson", "xp": 10},
+    {"id": "daily-practice", "title": "Practice 10 minutes in playground", "xp": 10},
+    {"id": "daily-question", "title": "Ask MamaAI one coding question", "xp": 10},
+]
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+COURSES_TEMPLATE = [
+    {
+        "id": "digital-basics",
+        "title": "Digital Basics",
+        "description": "Build confidence with computers and internet basics.",
+        "order": 1,
+        "lessons": [
+            {
+                "id": "what-is-computer",
+                "title": "What is a Computer",
+                "explanation": "A computer is a machine that follows instructions. It can help with school, business, jobs, and communication.",
+                "code_example": "Input: Name\nProcess: Save the name\nOutput: Hello, Mama!",
+                "exercise_prompt": "Write one sentence: How can a computer help your family?",
+                "solution_keywords": ["help", "family", "work", "learn"],
+                "language": "concept",
+            },
+            {
+                "id": "internet-basics",
+                "title": "How the Internet Works",
+                "explanation": "The internet connects many computers and phones around the world so they can share information quickly.",
+                "code_example": "Phone -> Network -> Web Server -> Response",
+                "exercise_prompt": "Write two steps of what happens when you open a website.",
+                "solution_keywords": ["network", "server", "request", "response"],
+                "language": "concept",
+            },
+        ],
+    },
+    {
+        "id": "web-development",
+        "title": "Web Development",
+        "description": "Create real web pages with HTML, CSS, and JavaScript.",
+        "order": 2,
+        "lessons": [
+            {
+                "id": "html-intro",
+                "title": "HTML Basics",
+                "explanation": "HTML gives structure to a web page using tags like <h1>, <p>, and <button>.",
+                "code_example": "<h1>Welcome to KodeMamas</h1>\n<p>I am learning to code.</p>",
+                "exercise_prompt": "Create a heading and one paragraph about your coding dream.",
+                "solution_keywords": ["<h1>", "<p>"],
+                "language": "html",
+            },
+            {
+                "id": "css-intro",
+                "title": "CSS Basics",
+                "explanation": "CSS styles your page with colors, spacing, and layout.",
+                "code_example": "h1 { color: teal; }\np { font-size: 18px; }",
+                "exercise_prompt": "Style your heading with a new color and font size.",
+                "solution_keywords": ["color", "font-size"],
+                "language": "css",
+            },
+            {
+                "id": "js-intro",
+                "title": "JavaScript Basics",
+                "explanation": "JavaScript makes pages interactive. It can respond to clicks and show messages.",
+                "code_example": "const name = 'Mama';\nalert('Welcome ' + name);",
+                "exercise_prompt": "Create a variable for your name and print a welcome message.",
+                "solution_keywords": ["const", "let", "alert", "console.log"],
+                "language": "javascript",
+            },
+        ],
+    },
+    {
+        "id": "programming",
+        "title": "Programming",
+        "description": "Start coding logic with Visual Basic concepts.",
+        "order": 3,
+        "lessons": [
+            {
+                "id": "vb-intro",
+                "title": "Visual Basic Programming",
+                "explanation": "Visual Basic is a beginner-friendly language used to build simple desktop apps.",
+                "code_example": "Dim greeting As String\ngreeting = \"Hello Mama\"\nMsgBox(greeting)",
+                "exercise_prompt": "Write a VB variable called city and show it with MsgBox.",
+                "solution_keywords": ["Dim", "MsgBox"],
+                "language": "visual-basic",
+            },
+            {
+                "id": "vb-variables",
+                "title": "Variables",
+                "explanation": "Variables store values like names, ages, and scores.",
+                "code_example": "Dim age As Integer\nage = 29",
+                "exercise_prompt": "Create a variable for your age.",
+                "solution_keywords": ["Dim", "As Integer", "="],
+                "language": "visual-basic",
+            },
+            {
+                "id": "vb-conditions",
+                "title": "Conditions",
+                "explanation": "Conditions help your program decide what to do using If...Then...Else.",
+                "code_example": "If score >= 50 Then\n  MsgBox(\"Pass\")\nElse\n  MsgBox(\"Try Again\")\nEnd If",
+                "exercise_prompt": "Write an If statement that checks if age is above 18.",
+                "solution_keywords": ["If", "Then", "Else", "End If"],
+                "language": "visual-basic",
+            },
+            {
+                "id": "vb-message-box",
+                "title": "Message Boxes",
+                "explanation": "MsgBox shows a popup message to users.",
+                "code_example": "MsgBox(\"Welcome to your first app!\")",
+                "exercise_prompt": "Show a welcome message box for your project.",
+                "solution_keywords": ["MsgBox"],
+                "language": "visual-basic",
+            },
+            {
+                "id": "vb-simple-app",
+                "title": "Simple Desktop Apps",
+                "explanation": "You can combine variables and buttons to create simple useful desktop apps.",
+                "code_example": "Dim total As Integer\ntotal = 20 + 30\nMsgBox(total)",
+                "exercise_prompt": "Create a small VB example that adds two numbers and shows the result.",
+                "solution_keywords": ["Dim", "+", "MsgBox"],
+                "language": "visual-basic",
+            },
+        ],
+    },
+]
 
-# Add your routes to the router instead of directly to app
+
+class LanguageOption(BaseModel):
+    code: str
+    label: str
+
+
+class UserSignupRequest(BaseModel):
+    name: str
+    phone: str
+    password: str
+    language: str
+
+
+class UserLoginRequest(BaseModel):
+    phone: str
+    password: str
+
+
+class UserPublic(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    name: str
+    phone: str
+    language: str
+    xp: int
+    level: str
+    streak: int
+    badges: List[str]
+    completed_lessons: List[str]
+    completed_courses: List[str]
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserPublic
+    message: str
+
+
+class MissionItem(BaseModel):
+    id: str
+    title: str
+    xp: int
+    completed: bool
+
+
+class DashboardResponse(BaseModel):
+    welcome_message: str
+    xp: int
+    level: str
+    streak: int
+    progress_percent: float
+    badges: List[str]
+    completed_lessons_count: int
+    total_lessons_count: int
+    missions: List[MissionItem]
+
+
+class Lesson(BaseModel):
+    id: str
+    title: str
+    explanation: str
+    code_example: str
+    exercise_prompt: str
+    solution_keywords: List[str]
+    language: str
+
+
+class Course(BaseModel):
+    id: str
+    title: str
+    description: str
+    order: int
+    lessons: List[Lesson]
+
+
+class LessonCompletionRequest(BaseModel):
+    course_id: str
+    lesson_id: str
+    answer: Optional[str] = ""
+
+
+class CompletionResponse(BaseModel):
+    xp: int
+    level: str
+    streak: int
+    badges: List[str]
+    completed_lessons: List[str]
+    message: str
+
+
+class LeaderboardEntry(BaseModel):
+    rank: int
+    name: str
+    xp: int
+    level: str
+
+
+class CommunityPostCreate(BaseModel):
+    title: str
+    content: str
+
+
+class CommunityPost(BaseModel):
+    id: str
+    user_id: str
+    user_name: str
+    title: str
+    content: str
+    created_at: str
+
+
+class TutorChatRequest(BaseModel):
+    message: str
+    language: Optional[str] = "en"
+
+
+class TutorChatResponse(BaseModel):
+    answer: str
+
+
+class OfflinePackResponse(BaseModel):
+    course_id: str
+    downloaded_at: str
+    lessons: List[Lesson]
+
+
+class OfflineSyncRequest(BaseModel):
+    completions: List[LessonCompletionRequest]
+
+
+class OfflineSyncResponse(BaseModel):
+    synced_count: int
+    xp: int
+    level: str
+    streak: int
+    message: str
+
+
+class ProfileResponse(BaseModel):
+    user: UserPublic
+
+
+def utc_iso_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def compute_level(xp: int) -> str:
+    if xp >= 500:
+        return "Programmer"
+    if xp >= 250:
+        return "Developer"
+    if xp >= 100:
+        return "Web Explorer"
+    return "Beginner"
+
+
+def create_access_token(subject: str) -> str:
+    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    payload = {"sub": subject, "exp": expire}
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+async def get_user_or_401(token: str = Depends(oauth2_scheme)) -> Dict:
+    credentials_error = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired token",
+    )
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        user_id = payload.get("sub")
+        if not user_id:
+            raise credentials_error
+    except JWTError as exc:
+        raise credentials_error from exc
+
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise credentials_error
+    return user
+
+
+def to_public_user(user_doc: Dict) -> UserPublic:
+    return UserPublic(
+        id=user_doc["id"],
+        name=user_doc["name"],
+        phone=user_doc["phone"],
+        language=user_doc.get("language", "en"),
+        xp=int(user_doc.get("xp", 0)),
+        level=user_doc.get("level", "Beginner"),
+        streak=int(user_doc.get("streak", 0)),
+        badges=user_doc.get("badges", []),
+        completed_lessons=user_doc.get("completed_lessons", []),
+        completed_courses=user_doc.get("completed_courses", []),
+    )
+
+
+def calculate_progress(user_doc: Dict, total_lessons: int) -> float:
+    if total_lessons <= 0:
+        return 0
+    completed = len(user_doc.get("completed_lessons", []))
+    return round((completed / total_lessons) * 100, 1)
+
+
+def build_tutor_reply(message: str, language: str) -> str:
+    text = message.lower()
+    intro = {
+        "zu": "Sawubona Mama! ",
+        "st": "Lumela Mama! ",
+        "tn": "Dumela Mama! ",
+        "xh": "Molo Mama! ",
+    }.get(language, "Hello Mama! ")
+
+    if "what is coding" in text or "what is programming" in text:
+        return intro + "Coding is giving clear step-by-step instructions to a computer so it can solve a problem."
+    if "html" in text:
+        return intro + "HTML is the structure of a webpage, like the bricks of a house. It creates headings, paragraphs, buttons, and links."
+    if "fix" in text or "error" in text or "help" in text:
+        return intro + "Start by checking spelling, opening and closing tags, and variable names. Share your code line-by-line and I will guide you."
+    return intro + "You are doing well. Ask me about HTML, JavaScript, Visual Basic, or how to solve beginner coding exercises."
+
+
+def evaluate_answer(answer: str, keywords: List[str]) -> bool:
+    if not answer:
+        return False
+    answer_lower = answer.lower()
+    return any(keyword.lower() in answer_lower for keyword in keywords)
+
+
+def mission_with_state(user_doc: Dict) -> List[MissionItem]:
+    completed = set(user_doc.get("completed_missions", []))
+    return [
+        MissionItem(
+            id=mission["id"],
+            title=mission["title"],
+            xp=mission["xp"],
+            completed=mission["id"] in completed,
+        )
+        for mission in DAILY_MISSIONS
+    ]
+
+
+def compute_streak(last_active_raw: Optional[str], current_streak: int) -> int:
+    today = date.today()
+    if not last_active_raw:
+        return 1
+
+    try:
+        last_active_date = datetime.fromisoformat(last_active_raw).date()
+    except ValueError:
+        return 1
+
+    if last_active_date == today:
+        return max(current_streak, 1)
+    if last_active_date == today - timedelta(days=1):
+        return current_streak + 1
+    return 1
+
+
+async def fetch_total_lessons() -> int:
+    courses = await db.courses.find({}, {"_id": 0, "lessons": 1}).to_list(100)
+    return sum(len(course.get("lessons", [])) for course in courses)
+
+
+async def apply_lesson_completion(user_doc: Dict, payload: LessonCompletionRequest) -> Dict:
+    course = await db.courses.find_one({"id": payload.course_id}, {"_id": 0})
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+
+    lesson = next((lesson_item for lesson_item in course.get("lessons", []) if lesson_item.get("id") == payload.lesson_id), None)
+    if not lesson:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+
+    completed_lessons = list(user_doc.get("completed_lessons", []))
+    completed_courses = list(user_doc.get("completed_courses", []))
+    badges = list(user_doc.get("badges", []))
+    streak = int(user_doc.get("streak", 0))
+    xp = int(user_doc.get("xp", 0))
+    completion_key = f"{payload.course_id}:{payload.lesson_id}"
+
+    if completion_key in completed_lessons:
+        return {
+            "xp": xp,
+            "level": compute_level(xp),
+            "streak": streak,
+            "badges": badges,
+            "completed_lessons": completed_lessons,
+            "xp_gain": 0,
+            "already_done": True,
+        }
+
+    xp_gain = 20
+    if evaluate_answer(payload.answer or "", lesson.get("solution_keywords", [])):
+        xp_gain += 10
+
+    completed_lessons.append(completion_key)
+    streak = compute_streak(user_doc.get("last_active_date"), streak)
+    xp += xp_gain
+
+    course_lessons = {f"{payload.course_id}:{item.get('id')}" for item in course.get("lessons", [])}
+    if course_lessons and course_lessons.issubset(set(completed_lessons)) and payload.course_id not in completed_courses:
+        completed_courses.append(payload.course_id)
+        xp += 50
+        xp_gain += 50
+
+    if "First Steps" not in badges and len(completed_lessons) >= 1:
+        badges.append("First Steps")
+    if "Learning Star" not in badges and len(completed_lessons) >= 5:
+        badges.append("Learning Star")
+    if "Consistent Coder" not in badges and streak >= 7:
+        badges.append("Consistent Coder")
+
+    level = compute_level(xp)
+
+    update_doc = {
+        "xp": xp,
+        "level": level,
+        "streak": streak,
+        "badges": badges,
+        "completed_lessons": completed_lessons,
+        "completed_courses": completed_courses,
+        "last_active_date": utc_iso_now(),
+        "updated_at": utc_iso_now(),
+    }
+
+    await db.users.update_one({"id": user_doc["id"]}, {"$set": update_doc})
+
+    return {
+        "xp": xp,
+        "level": level,
+        "streak": streak,
+        "badges": badges,
+        "completed_lessons": completed_lessons,
+        "xp_gain": xp_gain,
+        "already_done": False,
+    }
+
+
+@app.on_event("startup")
+async def seed_courses() -> None:
+    existing = await db.courses.count_documents({})
+    if existing == 0:
+        await db.courses.insert_many(COURSES_TEMPLATE)
+
+
 @api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+async def root() -> Dict[str, str]:
+    return {"message": "KodeMamas API is running"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/languages", response_model=List[LanguageOption])
+async def get_languages() -> List[LanguageOption]:
+    return [LanguageOption(**item) for item in LANGUAGE_OPTIONS]
 
-# Include the router in the main app
+
+@api_router.post("/auth/signup", response_model=AuthResponse)
+async def signup(payload: UserSignupRequest) -> AuthResponse:
+    existing = await db.users.find_one({"phone": payload.phone}, {"_id": 0, "id": 1})
+    if existing:
+        raise HTTPException(status_code=400, detail="Phone number is already registered")
+
+    user_id = str(uuid.uuid4())
+    hashed_password = pwd_context.hash(payload.password)
+    user_doc = {
+        "id": user_id,
+        "name": payload.name.strip(),
+        "phone": payload.phone.strip(),
+        "password_hash": hashed_password,
+        "language": payload.language,
+        "xp": 0,
+        "level": "Beginner",
+        "streak": 0,
+        "badges": [],
+        "completed_lessons": [],
+        "completed_courses": [],
+        "completed_missions": [],
+        "last_active_date": "",
+        "created_at": utc_iso_now(),
+        "updated_at": utc_iso_now(),
+    }
+    await db.users.insert_one(user_doc)
+
+    token = create_access_token(user_id)
+    return AuthResponse(
+        token=token,
+        user=to_public_user(user_doc),
+        message="Welcome to KodeMamas!",
+    )
+
+
+@api_router.post("/auth/login", response_model=AuthResponse)
+async def login(payload: UserLoginRequest) -> AuthResponse:
+    user = await db.users.find_one({"phone": payload.phone}, {"_id": 0})
+    if not user or not pwd_context.verify(payload.password, user.get("password_hash", "")):
+        raise HTTPException(status_code=401, detail="Invalid phone or password")
+
+    await db.users.update_one(
+        {"id": user["id"]},
+        {"$set": {"updated_at": utc_iso_now()}},
+    )
+
+    token = create_access_token(user["id"])
+    return AuthResponse(
+        token=token,
+        user=to_public_user(user),
+        message="Login successful",
+    )
+
+
+@api_router.get("/dashboard", response_model=DashboardResponse)
+async def get_dashboard(current_user: Dict = Depends(get_user_or_401)) -> DashboardResponse:
+    total_lessons = await fetch_total_lessons()
+    progress = calculate_progress(current_user, total_lessons)
+    return DashboardResponse(
+        welcome_message=f"Welcome back, {current_user['name']}!",
+        xp=int(current_user.get("xp", 0)),
+        level=current_user.get("level", "Beginner"),
+        streak=int(current_user.get("streak", 0)),
+        progress_percent=progress,
+        badges=current_user.get("badges", []),
+        completed_lessons_count=len(current_user.get("completed_lessons", [])),
+        total_lessons_count=total_lessons,
+        missions=mission_with_state(current_user),
+    )
+
+
+@api_router.post("/missions/{mission_id}/complete", response_model=CompletionResponse)
+async def complete_mission(mission_id: str, current_user: Dict = Depends(get_user_or_401)) -> CompletionResponse:
+    mission = next((item for item in DAILY_MISSIONS if item["id"] == mission_id), None)
+    if not mission:
+        raise HTTPException(status_code=404, detail="Mission not found")
+
+    completed_missions = list(current_user.get("completed_missions", []))
+    if mission_id in completed_missions:
+        return CompletionResponse(
+            xp=int(current_user.get("xp", 0)),
+            level=current_user.get("level", "Beginner"),
+            streak=int(current_user.get("streak", 0)),
+            badges=current_user.get("badges", []),
+            completed_lessons=current_user.get("completed_lessons", []),
+            message="Mission already completed",
+        )
+
+    completed_missions.append(mission_id)
+    updated_xp = int(current_user.get("xp", 0)) + mission["xp"]
+    updated_level = compute_level(updated_xp)
+
+    await db.users.update_one(
+        {"id": current_user["id"]},
+        {
+            "$set": {
+                "xp": updated_xp,
+                "level": updated_level,
+                "completed_missions": completed_missions,
+                "updated_at": utc_iso_now(),
+            }
+        },
+    )
+
+    return CompletionResponse(
+        xp=updated_xp,
+        level=updated_level,
+        streak=int(current_user.get("streak", 0)),
+        badges=current_user.get("badges", []),
+        completed_lessons=current_user.get("completed_lessons", []),
+        message="Mission completed. Great work!",
+    )
+
+
+@api_router.get("/courses", response_model=List[Course])
+async def get_courses() -> List[Course]:
+    courses = await db.courses.find({}, {"_id": 0}).sort("order", 1).to_list(50)
+    return [Course(**course) for course in courses]
+
+
+@api_router.get("/courses/{course_id}", response_model=Course)
+async def get_course(course_id: str) -> Course:
+    course = await db.courses.find_one({"id": course_id}, {"_id": 0})
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+    return Course(**course)
+
+
+@api_router.get("/lessons/{course_id}/{lesson_id}", response_model=Lesson)
+async def get_lesson(course_id: str, lesson_id: str) -> Lesson:
+    course = await db.courses.find_one({"id": course_id}, {"_id": 0})
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+    lesson = next((item for item in course.get("lessons", []) if item.get("id") == lesson_id), None)
+    if not lesson:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+    return Lesson(**lesson)
+
+
+@api_router.post("/lessons/complete", response_model=CompletionResponse)
+async def complete_lesson(payload: LessonCompletionRequest, current_user: Dict = Depends(get_user_or_401)) -> CompletionResponse:
+    result = await apply_lesson_completion(current_user, payload)
+    message = "Lesson already completed" if result["already_done"] else f"Lesson completed! You earned {result['xp_gain']} XP"
+    return CompletionResponse(
+        xp=result["xp"],
+        level=result["level"],
+        streak=result["streak"],
+        badges=result["badges"],
+        completed_lessons=result["completed_lessons"],
+        message=message,
+    )
+
+
+@api_router.get("/leaderboard", response_model=List[LeaderboardEntry])
+async def get_leaderboard() -> List[LeaderboardEntry]:
+    users = (
+        await db.users.find({}, {"_id": 0, "name": 1, "xp": 1, "level": 1})
+        .sort("xp", -1)
+        .limit(10)
+        .to_list(10)
+    )
+    return [
+        LeaderboardEntry(
+            rank=index + 1,
+            name=user.get("name", "Learner"),
+            xp=int(user.get("xp", 0)),
+            level=user.get("level", "Beginner"),
+        )
+        for index, user in enumerate(users)
+    ]
+
+
+@api_router.get("/profile", response_model=ProfileResponse)
+async def get_profile(current_user: Dict = Depends(get_user_or_401)) -> ProfileResponse:
+    refreshed_user = await db.users.find_one({"id": current_user["id"]}, {"_id": 0})
+    if not refreshed_user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return ProfileResponse(user=to_public_user(refreshed_user))
+
+
+@api_router.get("/community/posts", response_model=List[CommunityPost])
+async def get_posts() -> List[CommunityPost]:
+    posts = await db.posts.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return [CommunityPost(**post) for post in posts]
+
+
+@api_router.post("/community/posts", response_model=CommunityPost)
+async def create_post(payload: CommunityPostCreate, current_user: Dict = Depends(get_user_or_401)) -> CommunityPost:
+    post = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["id"],
+        "user_name": current_user["name"],
+        "title": payload.title.strip(),
+        "content": payload.content.strip(),
+        "created_at": utc_iso_now(),
+    }
+    await db.posts.insert_one(post)
+    return CommunityPost(**post)
+
+
+@api_router.post("/tutor/chat", response_model=TutorChatResponse)
+async def chat_with_tutor(payload: TutorChatRequest, current_user: Dict = Depends(get_user_or_401)) -> TutorChatResponse:
+    lang = payload.language or current_user.get("language", "en")
+    answer = build_tutor_reply(payload.message, lang)
+    return TutorChatResponse(answer=answer)
+
+
+@api_router.post("/offline/download/{course_id}", response_model=OfflinePackResponse)
+async def download_course_pack(course_id: str) -> OfflinePackResponse:
+    course = await db.courses.find_one({"id": course_id}, {"_id": 0, "lessons": 1})
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+
+    lessons = [Lesson(**lesson) for lesson in course.get("lessons", [])]
+    return OfflinePackResponse(
+        course_id=course_id,
+        downloaded_at=utc_iso_now(),
+        lessons=lessons,
+    )
+
+
+@api_router.post("/offline/sync", response_model=OfflineSyncResponse)
+async def sync_offline_progress(payload: OfflineSyncRequest, current_user: Dict = Depends(get_user_or_401)) -> OfflineSyncResponse:
+    synced_count = 0
+    latest = {
+        "xp": int(current_user.get("xp", 0)),
+        "level": current_user.get("level", "Beginner"),
+        "streak": int(current_user.get("streak", 0)),
+    }
+
+    for completion in payload.completions:
+        refreshed_user = await db.users.find_one({"id": current_user["id"]}, {"_id": 0})
+        if not refreshed_user:
+            continue
+
+        result = await apply_lesson_completion(refreshed_user, completion)
+        if not result["already_done"]:
+            synced_count += 1
+            latest = {
+                "xp": result["xp"],
+                "level": result["level"],
+                "streak": result["streak"],
+            }
+
+    return OfflineSyncResponse(
+        synced_count=synced_count,
+        xp=latest["xp"],
+        level=latest["level"],
+        streak=latest["streak"],
+        message="Offline progress synced successfully",
+    )
+
+
 app.include_router(api_router)
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
 
+
 @app.on_event("shutdown")
-async def shutdown_db_client():
+async def shutdown_db_client() -> None:
     client.close()

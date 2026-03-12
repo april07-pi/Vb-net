@@ -1,52 +1,169 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Toaster, toast } from "sonner";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import api, { applyAuthToken } from "@/lib/api";
+import { clearOfflineQueue, getOfflineQueue } from "@/lib/offline";
+import { AuthPage } from "@/pages/AuthPage";
+import { CommunityPage } from "@/pages/CommunityPage";
+import { CoursesPage } from "@/pages/CoursesPage";
+import { DashboardPage } from "@/pages/DashboardPage";
+import { LandingPage } from "@/pages/LandingPage";
+import { LessonPage } from "@/pages/LessonPage";
+import { OfflinePage } from "@/pages/OfflinePage";
+import { PlaygroundPage } from "@/pages/PlaygroundPage";
+import { ProfilePage } from "@/pages/ProfilePage";
+import { TutorPage } from "@/pages/TutorPage";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const TOKEN_KEY = "kodemamas_token";
+const USER_KEY = "kodemamas_user";
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
+const ProtectedRoute = ({ isAuthenticated, children }) => {
+  if (!isAuthenticated) {
+    return <Navigate to="/auth" replace />;
+  }
+  return children;
 };
 
 function App() {
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || "");
+  const [user, setUser] = useState(() => {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  });
+
+  const isAuthenticated = Boolean(token);
+
+  useEffect(() => {
+    applyAuthToken(token);
+  }, [token]);
+
+  const onAuthSuccess = useCallback((payload) => {
+    localStorage.setItem(TOKEN_KEY, payload.token);
+    localStorage.setItem(USER_KEY, JSON.stringify(payload.user));
+    setToken(payload.token);
+    setUser(payload.user);
+  }, []);
+
+  const onLogout = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    setToken("");
+    setUser(null);
+    applyAuthToken("");
+  }, []);
+
+  const syncQueuedProgress = useCallback(async () => {
+    if (!token) return;
+    const queue = getOfflineQueue();
+    if (!queue.length) return;
+    try {
+      const response = await api.post("/offline/sync", { completions: queue });
+      clearOfflineQueue();
+      toast.success(`Synced ${response.data.synced_count} offline lessons.`);
+      setUser((prev) => {
+        if (!prev) return prev;
+        const updated = {
+          ...prev,
+          xp: response.data.xp,
+          level: response.data.level,
+          streak: response.data.streak,
+        };
+        localStorage.setItem(USER_KEY, JSON.stringify(updated));
+        return updated;
+      });
+    } catch (error) {
+      console.error("Offline sync failed", error);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    const handler = () => syncQueuedProgress();
+    window.addEventListener("online", handler);
+    handler();
+    return () => window.removeEventListener("online", handler);
+  }, [syncQueuedProgress]);
+
+  const sharedProtectedProps = useMemo(
+    () => ({ user, setUser, onLogout, onSync: syncQueuedProgress }),
+    [onLogout, syncQueuedProgress, user],
+  );
+
   return (
-    <div className="App">
+    <div className="min-h-screen bg-background">
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/auth" element={<AuthPage onAuthSuccess={onAuthSuccess} />} />
+
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <DashboardPage {...sharedProtectedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/courses"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <CoursesPage {...sharedProtectedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/lesson/:courseId/:lessonId"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <LessonPage {...sharedProtectedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/playground"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <PlaygroundPage {...sharedProtectedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/tutor"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <TutorPage {...sharedProtectedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/community"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <CommunityPage {...sharedProtectedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <ProfilePage {...sharedProtectedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/offline"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <OfflinePage {...sharedProtectedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to={isAuthenticated ? "/dashboard" : "/"} replace />} />
         </Routes>
       </BrowserRouter>
+      <Toaster position="top-center" richColors closeButton />
     </div>
   );
 }
