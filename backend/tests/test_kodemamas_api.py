@@ -72,6 +72,12 @@ def test_root_and_languages(api_client):
     assert isinstance(lang_data, list) and len(lang_data) >= 11
     assert any(item["code"] == "zu" for item in lang_data)
 
+    playground_lang_res = api_client.get(f"{API_BASE}/playground/languages")
+    assert playground_lang_res.status_code == 200
+    playground_lang_data = playground_lang_res.json()
+    assert isinstance(playground_lang_data, list) and len(playground_lang_data) >= 4
+    assert any(item["id"] == "visual-basic" for item in playground_lang_data)
+
 
 def test_signup_duplicate_rejected(api_client, auth_context):
     duplicate_payload = {
@@ -96,6 +102,17 @@ def test_login_success(api_client, auth_context):
     assert data["user"]["phone"] == auth_context["phone"]
     assert data["message"] == "Login successful"
     assert isinstance(data["token"], str) and len(data["token"]) > 10
+
+
+def test_protected_endpoint_requires_valid_jwt(api_client):
+    no_token_res = api_client.get(f"{API_BASE}/dashboard")
+    assert no_token_res.status_code == 401
+
+    invalid_token_res = api_client.get(
+        f"{API_BASE}/dashboard",
+        headers={"Authorization": "Bearer invalid.token.value"},
+    )
+    assert invalid_token_res.status_code == 401
 
 
 def test_dashboard_courses_lesson_and_completion_flow(api_client, auth_context):

@@ -22,7 +22,7 @@ db_name = os.environ["DB_NAME"]
 client = AsyncIOMotorClient(mongo_url)
 db = client[db_name]
 
-JWT_SECRET = os.environ.get("JWT_SECRET_KEY", "kodemamas-local-secret")
+JWT_SECRET = os.environ["JWT_SECRET_KEY"]
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7
 
@@ -50,6 +50,13 @@ DAILY_MISSIONS = [
     {"id": "daily-html", "title": "Read one HTML lesson", "xp": 10},
     {"id": "daily-practice", "title": "Practice 10 minutes in playground", "xp": 10},
     {"id": "daily-question", "title": "Ask MamaAI one coding question", "xp": 10},
+]
+
+PROGRAMMING_LANGUAGES = [
+    {"id": "html", "label": "HTML"},
+    {"id": "css", "label": "CSS"},
+    {"id": "javascript", "label": "JavaScript"},
+    {"id": "visual-basic", "label": "Visual Basic"},
 ]
 
 COURSES_TEMPLATE = [
@@ -172,6 +179,11 @@ COURSES_TEMPLATE = [
 
 class LanguageOption(BaseModel):
     code: str
+    label: str
+
+
+class ProgrammingLanguageOption(BaseModel):
+    id: str
     label: str
 
 
@@ -522,6 +534,11 @@ async def root() -> Dict[str, str]:
 @api_router.get("/languages", response_model=List[LanguageOption])
 async def get_languages() -> List[LanguageOption]:
     return [LanguageOption(**item) for item in LANGUAGE_OPTIONS]
+
+
+@api_router.get("/playground/languages", response_model=List[ProgrammingLanguageOption])
+async def get_programming_languages() -> List[ProgrammingLanguageOption]:
+    return [ProgrammingLanguageOption(**language) for language in PROGRAMMING_LANGUAGES]
 
 
 @api_router.post("/auth/signup", response_model=AuthResponse)

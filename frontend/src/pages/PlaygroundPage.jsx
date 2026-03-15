@@ -1,21 +1,43 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Play, RefreshCw } from "lucide-react";
 import { MobileShell } from "@/components/layout/MobileShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import api from "@/lib/api";
 
 const templates = {
   html: "<h1>Hello KodeMamas</h1>\n<p>I can build websites!</p>",
+  css: "h1 { color: teal; }\np { font-size: 18px; }",
   javascript: "const name = 'Mama';\nconsole.log('Welcome ' + name);",
   "visual-basic": "Dim name As String\nname = \"Mama\"\nMsgBox(name)",
 };
 
 export const PlaygroundPage = ({ user, onLogout }) => {
+  const [languageOptions, setLanguageOptions] = useState([
+    { id: "html", label: "HTML" },
+    { id: "css", label: "CSS" },
+    { id: "javascript", label: "JavaScript" },
+    { id: "visual-basic", label: "Visual Basic" },
+  ]);
   const [language, setLanguage] = useState("html");
   const [code, setCode] = useState(templates.html);
   const [output, setOutput] = useState("Your output will appear here.");
   const [outputMode, setOutputMode] = useState("text");
+
+  useEffect(() => {
+    const loadProgrammingLanguages = async () => {
+      try {
+        const response = await api.get("/playground/languages");
+        if (Array.isArray(response.data) && response.data.length) {
+          setLanguageOptions(response.data);
+        }
+      } catch {
+        // keep fallback list
+      }
+    };
+    loadProgrammingLanguages();
+  }, []);
 
   const resetTemplate = () => {
     setCode(templates[language]);
@@ -41,6 +63,12 @@ export const PlaygroundPage = ({ user, onLogout }) => {
       return;
     }
 
+    if (language === "css") {
+      setOutput("CSS looks good! Pair this with HTML in the HTML playground template to style your page.");
+      setOutputMode("text");
+      return;
+    }
+
     if (code.toLowerCase().includes("msgbox") && code.toLowerCase().includes("dim")) {
       setOutput("Visual Basic structure looks good! Your code uses variables and a message box.");
     } else {
@@ -60,14 +88,16 @@ export const PlaygroundPage = ({ user, onLogout }) => {
             value={language}
             onChange={(event) => {
               setLanguage(event.target.value);
-              setCode(templates[event.target.value]);
+              setCode(templates[event.target.value] || templates.html);
             }}
             className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
             data-testid="playground-language-select"
           >
-            <option value="html">HTML</option>
-            <option value="javascript">JavaScript</option>
-            <option value="visual-basic">Visual Basic</option>
+            {languageOptions.map((option) => (
+              <option key={option.id} value={option.id} data-testid={`playground-language-option-${option.id}`}>
+                {option.label}
+              </option>
+            ))}
           </select>
 
           <Textarea value={code} onChange={(event) => setCode(event.target.value)} className="min-h-[220px] rounded-xl bg-[#264653] font-mono text-xs text-white" data-testid="playground-code-input" />

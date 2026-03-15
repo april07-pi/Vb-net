@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CheckCircle2, WifiOff } from "lucide-react";
@@ -15,8 +15,18 @@ export const LessonPage = ({ user, onLogout }) => {
   const [lesson, setLesson] = useState(null);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [isOffline, setIsOffline] = useState(!navigator.onLine);
 
-  const isOffline = useMemo(() => !navigator.onLine, []);
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     const loadLesson = async () => {
