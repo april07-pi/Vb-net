@@ -47,10 +47,72 @@ LANGUAGE_OPTIONS = [
 ]
 
 DAILY_MISSIONS = [
-    {"id": "daily-html", "title": "Read one HTML lesson", "xp": 10},
-    {"id": "daily-practice", "title": "Practice 10 minutes in playground", "xp": 10},
-    {"id": "daily-question", "title": "Ask MamaAI one coding question", "xp": 10},
+    {
+        "id": "daily-html",
+        "titles": {
+            "en": "Read one HTML lesson",
+            "zu": "Funda isifundo esisodwa se-HTML",
+            "xh": "Funda isifundo esinye se-HTML",
+            "st": "Bala thuto e le nngwe ya HTML",
+            "tn": "Bala thuto e le nngwe ya HTML",
+            "af": "Lees een HTML-les",
+            "nso": "Bala thuto e tee ya HTML",
+            "ss": "Funda sifundvo sinye se-HTML",
+            "ts": "Hlaya dyondzo yin'we ya HTML",
+            "ve": "Vhalani ngudo nthihi ya HTML",
+            "nr": "Funda isifundo sinye se-HTML",
+        },
+        "xp": 10,
+    },
+    {
+        "id": "daily-practice",
+        "titles": {
+            "en": "Practice 10 minutes in playground",
+            "zu": "Prakthiza imizuzu eyi-10 ku-playground",
+            "xh": "Qhelisela imizuzu eyi-10 kwi-playground",
+            "st": "Iketse metsotso e 10 playground",
+            "tn": "Itlwaetse metsotso e 10 mo playground",
+            "af": "Oefen 10 minute in die playground",
+            "nso": "Ithute metsotso ye 10 mo playground",
+            "ss": "Prakthiza imizuzu le-10 ku-playground",
+            "ts": "Prakthiza timinete ta 10 eka playground",
+            "ve": "Ita practice ya minethe ya 10 playground",
+            "nr": "Prakthiza imizuzu eli-10 ku-playground",
+        },
+        "xp": 10,
+    },
+    {
+        "id": "daily-question",
+        "titles": {
+            "en": "Ask MamaAI one coding question",
+            "zu": "Buza iMamaAI umbuzo owodwa wekhodi",
+            "xh": "Buza iMamaAI umbuzo omnye wekhowudi",
+            "st": "Botsa MamaAI potso e le nngwe ya coding",
+            "tn": "Botsa MamaAI potso e le nngwe ya coding",
+            "af": "Vra MamaAI een koderingsvraag",
+            "nso": "Botšiša MamaAI potšišo e tee ya coding",
+            "ss": "Buza MamaAI umbuto munye wekhodi",
+            "ts": "Vutisa MamaAI xivutiso xin'we xa coding",
+            "ve": "Vhudzisa MamaAI mbudziso nthihi ya coding",
+            "nr": "Buza iMamaAI umbuzo munye wekhowudi",
+        },
+        "xp": 10,
+    },
 ]
+
+WELCOME_MESSAGES = {
+    "en": "Welcome back, {name}!",
+    "zu": "Siyakwamukela futhi, {name}!",
+    "xh": "Wamkelekile kwakhona, {name}!",
+    "st": "Rea o amohela hape, {name}!",
+    "tn": "Re go amogela gape, {name}!",
+    "af": "Welkom terug, {name}!",
+    "nso": "Rea go amogela gape, {name}!",
+    "ss": "Wemukelekile futsi, {name}!",
+    "ts": "Wa amukeriwa nakambe, {name}!",
+    "ve": "Ro u amukela hafhu, {name}!",
+    "nr": "Siyakwamukela godu, {name}!",
+}
 
 PROGRAMMING_LANGUAGES = [
     {"id": "html", "label": "HTML"},
@@ -388,19 +450,61 @@ def calculate_progress(user_doc: Dict, total_lessons: int) -> float:
 def build_tutor_reply(message: str, language: str) -> str:
     text = message.lower()
     intro = {
+        "en": "Hello Mama! ",
         "zu": "Sawubona Mama! ",
         "st": "Lumela Mama! ",
         "tn": "Dumela Mama! ",
         "xh": "Molo Mama! ",
+        "af": "Hallo Mama! ",
+        "nso": "Thobela Mama! ",
+        "ss": "Sawubona Mama! ",
+        "ts": "Avuxeni Mama! ",
+        "ve": "Ndaa Mama! ",
+        "nr": "Lotjhani Mama! ",
     }.get(language, "Hello Mama! ")
 
+    responses = {
+        "what_is_coding": {
+            "en": "Coding is giving clear step-by-step instructions to a computer so it can solve a problem.",
+            "zu": "Ukubhala ikhodi ukunikeza ikhompuyutha imiyalo ecacile ngesinyathelo ngesinyathelo ukuze ixazulule inkinga.",
+            "xh": "Ukubhala ikhowudi kukunika ikhompyutha imiyalelo ecacileyo inyathelo nenyathelo ukuze isombulule ingxaki.",
+            "st": "Coding ke ho fa khomphutha ditaelo tse hlakileng ka mehato hore e rarolle bothata.",
+            "tn": "Coding ke go naya khomputara ditaelo ka dikgato gore e rarabolole bothata.",
+            "af": "Kodering is om stap-vir-stap instruksies aan 'n rekenaar te gee om 'n probleem op te los.",
+        },
+        "html": {
+            "en": "HTML is the structure of a webpage, like the bricks of a house. It creates headings, paragraphs, buttons, and links.",
+            "zu": "I-HTML iyisakhiwo sekhasi lewebhu, njengamatshe endlu. Yakha izihloko, izigaba, izinkinobho nezixhumanisi.",
+            "xh": "I-HTML sisakhiwo sephepha lewebhu, njengamatye endlu. Yenza izihloko, imihlathi, amaqhosha neelinki.",
+            "st": "HTML ke sebopeho sa leqephe la web. E etsa dihlooho, diparagraph, dikonopo le di-link.",
+            "tn": "HTML ke popego ya letlakala la web. E dira ditlhogo, dipharagraphe, dikonopo le dikgokaganyo.",
+            "af": "HTML is die struktuur van 'n webblad en maak opskrifte, paragrawe, knoppies en skakels.",
+        },
+        "fix": {
+            "en": "Start by checking spelling, opening and closing tags, and variable names. Share your code line-by-line and I will guide you.",
+            "zu": "Qala ngokuhlola isipelingi, amathegi okuvula nokuvala, namagama eziguquguqukayo. Yabelana ngekhodi yakho umugqa ngomugqa.",
+            "xh": "Qala ngokujonga upelo, iitag ezivulayo nezivalayo, namagama ee-variable. Yabelana ngekhowudi yakho umgca ngomgca.",
+            "st": "Qala ka ho hlahloba mopeleto, ditag tsa ho bula/kwala, le mabitso a variables. Romela khoutu mola ka mola.",
+            "tn": "Simolola ka go tlhola mopeleto, ditag tsa go bula/le go tswala le maina a variable. Romela khoutu mola ka mola.",
+            "af": "Begin deur spelling, oop- en toemaak-tags en veranderlike name te kontroleer. Deel jou kode lyn vir lyn.",
+        },
+        "default": {
+            "en": "You are doing well. Ask me about HTML, JavaScript, Visual Basic, or how to solve beginner coding exercises.",
+            "zu": "Wenza kahle. Buza nge-HTML, JavaScript, Visual Basic, noma indlela yokuxazulula izivivinyo zokuqala.",
+            "xh": "Uqhuba kakuhle. Buza nge-HTML, JavaScript, Visual Basic, okanye indlela yokusombulula imisebenzi yabaqalayo.",
+            "st": "O etsa hantle. Mpotse ka HTML, JavaScript, Visual Basic, kapa ditharollo tsa boikoetliso ba baqalang.",
+            "tn": "O dira sentle. Mpotse ka HTML, JavaScript, Visual Basic kgotsa ditharabololo tsa ba simololang.",
+            "af": "Jy doen goed. Vra my oor HTML, JavaScript, Visual Basic of beginner kodering oefeninge.",
+        },
+    }
+
     if "what is coding" in text or "what is programming" in text:
-        return intro + "Coding is giving clear step-by-step instructions to a computer so it can solve a problem."
+        return intro + responses["what_is_coding"].get(language, responses["what_is_coding"]["en"])
     if "html" in text:
-        return intro + "HTML is the structure of a webpage, like the bricks of a house. It creates headings, paragraphs, buttons, and links."
+        return intro + responses["html"].get(language, responses["html"]["en"])
     if "fix" in text or "error" in text or "help" in text:
-        return intro + "Start by checking spelling, opening and closing tags, and variable names. Share your code line-by-line and I will guide you."
-    return intro + "You are doing well. Ask me about HTML, JavaScript, Visual Basic, or how to solve beginner coding exercises."
+        return intro + responses["fix"].get(language, responses["fix"]["en"])
+    return intro + responses["default"].get(language, responses["default"]["en"])
 
 
 def evaluate_answer(answer: str, keywords: List[str]) -> bool:
@@ -412,10 +516,11 @@ def evaluate_answer(answer: str, keywords: List[str]) -> bool:
 
 def mission_with_state(user_doc: Dict) -> List[MissionItem]:
     completed = set(user_doc.get("completed_missions", []))
+    language = user_doc.get("language", "en")
     return [
         MissionItem(
             id=mission["id"],
-            title=mission["title"],
+            title=mission.get("titles", {}).get(language, mission.get("titles", {}).get("en", "Mission")),
             xp=mission["xp"],
             completed=mission["id"] in completed,
         )
@@ -599,8 +704,10 @@ async def login(payload: UserLoginRequest) -> AuthResponse:
 async def get_dashboard(current_user: Dict = Depends(get_user_or_401)) -> DashboardResponse:
     total_lessons = await fetch_total_lessons()
     progress = calculate_progress(current_user, total_lessons)
+    language = current_user.get("language", "en")
+    welcome_template = WELCOME_MESSAGES.get(language, WELCOME_MESSAGES["en"])
     return DashboardResponse(
-        welcome_message=f"Welcome back, {current_user['name']}!",
+        welcome_message=welcome_template.format(name=current_user["name"]),
         xp=int(current_user.get("xp", 0)),
         level=current_user.get("level", "Beginner"),
         streak=int(current_user.get("streak", 0)),

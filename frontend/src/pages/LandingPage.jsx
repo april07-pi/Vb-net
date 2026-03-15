@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { LANGUAGES, getCopy } from "@/lib/i18n";
+import { LANGUAGES, getCopy, t } from "@/lib/i18n";
 
 const heroImage =
   "https://images.unsplash.com/photo-1761370981036-a08246d32c7d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwxfHxBZnJpY2FuJTIwd29tYW4lMjB1c2luZyUyMHNtYXJ0cGhvbmUlMjBsZWFybmluZ3xlbnwwfHx8fDE3NzMzMzk1OTR8MA&ixlib=rb-4.1.0&q=85";
@@ -41,7 +41,7 @@ export const LandingPage = () => {
       <Card className="rounded-3xl border-none shadow-sm" data-testid="landing-cta-card">
         <CardContent className="space-y-4 p-5">
           <label htmlFor="landing-language-select" className="text-sm font-semibold text-foreground" data-testid="landing-language-label">
-            Choose your language
+            {t(language, "landing.chooseLanguage")}
           </label>
           <select
             id="landing-language-select"
@@ -82,9 +82,9 @@ export const LandingPage = () => {
           <CardContent className="flex items-start gap-3 p-4">
             <Trophy className="mt-1 h-5 w-5 text-accent-foreground" />
             <div>
-              <h2 className="text-base font-bold">Gamified Learning</h2>
+              <h2 className="text-base font-bold">{t(language, "landing.feature1Title")}</h2>
               <p className="text-sm text-muted-foreground" data-testid="feature-gamified-learning-text">
-                Earn XP, badges, levels, and keep your coding streak alive every day.
+                {t(language, "landing.feature1Text")}
               </p>
             </div>
           </CardContent>
@@ -93,9 +93,9 @@ export const LandingPage = () => {
           <CardContent className="flex items-start gap-3 p-4">
             <Wifi className="mt-1 h-5 w-5 text-secondary" />
             <div>
-              <h2 className="text-base font-bold">Low Data + Offline Friendly</h2>
+              <h2 className="text-base font-bold">{t(language, "landing.feature2Title")}</h2>
               <p className="text-sm text-muted-foreground" data-testid="feature-low-data-text">
-                Download lessons, study offline, and sync your progress when internet returns.
+                {t(language, "landing.feature2Text")}
               </p>
             </div>
           </CardContent>
@@ -104,9 +104,9 @@ export const LandingPage = () => {
           <CardContent className="flex items-start gap-3 p-4">
             <HeartHandshake className="mt-1 h-5 w-5 text-primary" />
             <div>
-              <h2 className="text-base font-bold">Sisterhood Community</h2>
+              <h2 className="text-base font-bold">{t(language, "landing.feature3Title")}</h2>
               <p className="text-sm text-muted-foreground" data-testid="feature-community-text">
-                Ask questions, share projects, and learn together with township mothers and girls.
+                {t(language, "landing.feature3Text")}
               </p>
             </div>
           </CardContent>

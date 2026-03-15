@@ -8,11 +8,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import api from "@/lib/api";
 import { saveCoursePack } from "@/lib/offline";
+import { t } from "@/lib/i18n";
 
 export const CoursesPage = ({ user, onLogout }) => {
   const navigate = useNavigate();
   const [courses, setCourses] = useState([]);
   const [completedLessons, setCompletedLessons] = useState([]);
+  const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
 
   const loadData = async () => {
     try {
@@ -20,7 +22,7 @@ export const CoursesPage = ({ user, onLogout }) => {
       setCourses(courseResponse.data);
       setCompletedLessons(profileResponse.data.user.completed_lessons || []);
     } catch (error) {
-      toast.error("Unable to load courses right now.");
+      toast.error(t(lang, "courses.error"));
       console.error(error);
     }
   };
@@ -43,14 +45,14 @@ export const CoursesPage = ({ user, onLogout }) => {
     try {
       const response = await api.post(`/offline/download/${courseId}`);
       saveCoursePack(courseId, response.data);
-      toast.success("Course pack downloaded for offline learning.");
+      toast.success(t(lang, "courses.downloadSuccess"));
     } catch (error) {
       toast.error(error.response?.data?.detail || "Download failed.");
     }
   };
 
   return (
-    <MobileShell title="Courses" subtitle="Choose your learning path" user={user} onLogout={onLogout}>
+    <MobileShell title={t(lang, "courses.title")} subtitle={t(lang, "courses.subtitle")} user={user} onLogout={onLogout}>
       <div className="space-y-4" data-testid="courses-page-list">
         {courses.map((course) => {
           const progress = courseProgress(course);
@@ -67,7 +69,7 @@ export const CoursesPage = ({ user, onLogout }) => {
               <CardContent className="space-y-4">
                 <div className="space-y-2" data-testid={`course-progress-${course.id}`}>
                   <div className="flex items-center justify-between text-sm">
-                    <span>{progress.completed}/{progress.total} lessons complete</span>
+                    <span>{progress.completed}/{progress.total} {t(lang, "courses.lessonsComplete")}</span>
                     <span className="font-semibold text-primary" data-testid={`course-progress-percent-${course.id}`}>
                       {progress.percent}%
                     </span>
@@ -82,7 +84,7 @@ export const CoursesPage = ({ user, onLogout }) => {
                     data-testid={`course-start-button-${course.id}`}
                   >
                     <PlayCircle className="mr-2 h-4 w-4" />
-                    Start Course
+                    {t(lang, "courses.start")}
                   </Button>
                   <Button
                     variant="outline"
@@ -91,7 +93,7 @@ export const CoursesPage = ({ user, onLogout }) => {
                     data-testid={`course-download-button-${course.id}`}
                   >
                     <Download className="mr-2 h-4 w-4" />
-                    Download Pack
+                    {t(lang, "courses.download")}
                   </Button>
                 </div>
 
@@ -109,7 +111,7 @@ export const CoursesPage = ({ user, onLogout }) => {
                       >
                         <span>{lesson.title}</span>
                         <span className={`text-xs font-semibold ${isCompleted ? "text-secondary" : "text-muted-foreground"}`} data-testid={`course-lesson-status-${course.id}-${lesson.id}`}>
-                          {isCompleted ? "Completed" : "Pending"}
+                          {isCompleted ? t(lang, "courses.completed") : t(lang, "courses.pending")}
                         </span>
                       </button>
                     );

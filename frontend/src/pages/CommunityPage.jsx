@@ -6,19 +6,21 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 export const CommunityPage = ({ user, onLogout }) => {
   const [posts, setPosts] = useState([]);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [posting, setPosting] = useState(false);
+  const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
 
   const loadPosts = async () => {
     try {
       const response = await api.get("/community/posts");
       setPosts(response.data);
     } catch {
-      toast.error("Could not load community posts.");
+      toast.error(t(lang, "community.errorLoad"));
     }
   };
 
@@ -29,7 +31,7 @@ export const CommunityPage = ({ user, onLogout }) => {
   const createPost = async (event) => {
     event.preventDefault();
     if (!title.trim() || !content.trim()) {
-      toast.error("Please add a title and message.");
+      toast.error(t(lang, "community.validation"));
       return;
     }
 
@@ -38,39 +40,39 @@ export const CommunityPage = ({ user, onLogout }) => {
       await api.post("/community/posts", { title, content });
       setTitle("");
       setContent("");
-      toast.success("Post shared with the community!");
+      toast.success(t(lang, "community.success"));
       loadPosts();
     } catch {
-      toast.error("Unable to share post.");
+      toast.error(t(lang, "community.errorCreate"));
     } finally {
       setPosting(false);
     }
   };
 
   return (
-    <MobileShell title="Community" subtitle="Ask, share, and help each other" user={user} onLogout={onLogout}>
+    <MobileShell title={t(lang, "community.title")} subtitle={t(lang, "community.subtitle")} user={user} onLogout={onLogout}>
       <Card className="rounded-2xl border-none shadow-sm" data-testid="community-create-post-card">
         <CardHeader>
-          <CardTitle className="text-lg">Share a question or project</CardTitle>
+          <CardTitle className="text-lg">{t(lang, "community.create")}</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={createPost} className="space-y-3" data-testid="community-create-post-form">
             <Input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="Post title"
+              placeholder={t(lang, "community.inputTitle")}
               className="min-h-[44px] rounded-xl bg-stone-50"
               data-testid="community-post-title-input"
             />
             <Textarea
               value={content}
               onChange={(event) => setContent(event.target.value)}
-              placeholder="What are you learning today?"
+              placeholder={t(lang, "community.inputContent")}
               className="min-h-[120px] rounded-xl bg-stone-50"
               data-testid="community-post-content-input"
             />
             <Button type="submit" disabled={posting} className="min-h-[44px] w-full rounded-full bg-primary text-white" data-testid="community-submit-post-button">
-              {posting ? "Posting..." : "Share with Community"}
+              {posting ? t(lang, "community.posting") : t(lang, "community.post")}
             </Button>
           </form>
         </CardContent>
@@ -78,7 +80,7 @@ export const CommunityPage = ({ user, onLogout }) => {
 
       <Card className="rounded-2xl border-none shadow-sm" data-testid="community-post-feed-card">
         <CardHeader>
-          <CardTitle className="text-lg">Latest discussions</CardTitle>
+          <CardTitle className="text-lg">{t(lang, "community.latest")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3" data-testid="community-post-list">
           {posts.length ? (
@@ -97,7 +99,7 @@ export const CommunityPage = ({ user, onLogout }) => {
             ))
           ) : (
             <p className="text-sm text-muted-foreground" data-testid="community-empty-feed-text">
-              No posts yet. Start the first conversation!
+              {t(lang, "community.empty")}
             </p>
           )}
         </CardContent>

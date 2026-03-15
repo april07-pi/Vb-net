@@ -4,6 +4,7 @@ import { Toaster, toast } from "sonner";
 import "@/App.css";
 import api, { applyAuthToken } from "@/lib/api";
 import { clearOfflineQueue, getOfflineQueue } from "@/lib/offline";
+import { t } from "@/lib/i18n";
 import { AuthPage } from "@/pages/AuthPage";
 import { CommunityPage } from "@/pages/CommunityPage";
 import { CoursesPage } from "@/pages/CoursesPage";
@@ -36,7 +37,7 @@ function App() {
 
   useEffect(() => {
     applyAuthToken(token);
-  }, [token]);
+  }, [token, user]);
 
   const onAuthSuccess = useCallback((payload) => {
     localStorage.setItem(TOKEN_KEY, payload.token);
@@ -60,7 +61,11 @@ function App() {
     try {
       const response = await api.post("/offline/sync", { completions: queue });
       clearOfflineQueue();
-      toast.success(`Synced ${response.data.synced_count} offline lessons.`);
+      toast.success(
+        t(user?.language || localStorage.getItem("kodemamas_language") || "en", "app.synced", {
+          count: response.data.synced_count,
+        }),
+      );
       setUser((prev) => {
         if (!prev) return prev;
         const updated = {

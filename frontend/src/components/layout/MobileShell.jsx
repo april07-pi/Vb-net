@@ -2,21 +2,25 @@ import { House, BookOpen, Bot, Users, User, LogOut, WifiOff, Code } from "lucide
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { labelForLanguage } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
 const quickLinks = [
-  { to: "/dashboard", label: "Dashboard", icon: House },
-  { to: "/courses", label: "Courses", icon: BookOpen },
-  { to: "/playground", label: "Playground", icon: Code },
-  { to: "/tutor", label: "MamaAI", icon: Bot },
-  { to: "/community", label: "Community", icon: Users },
-  { to: "/offline", label: "Offline", icon: WifiOff },
-  { to: "/profile", label: "Profile", icon: User },
+  { to: "/dashboard", labelKey: "shell.dashboard", icon: House },
+  { to: "/courses", labelKey: "shell.courses", icon: BookOpen },
+  { to: "/playground", labelKey: "shell.playground", icon: Code },
+  { to: "/tutor", labelKey: "shell.mamaai", icon: Bot },
+  { to: "/community", labelKey: "shell.community", icon: Users },
+  { to: "/offline", labelKey: "shell.offline", icon: WifiOff },
+  { to: "/profile", labelKey: "shell.profile", icon: User },
 ];
 
-const bottomLinks = quickLinks.filter((item) => ["/dashboard", "/courses", "/tutor", "/community", "/profile"].includes(item.to));
+const bottomLinks = quickLinks.filter((item) =>
+  ["/dashboard", "/courses", "/tutor", "/community", "/profile"].includes(item.to),
+);
 
 export const MobileShell = ({ title, subtitle, user, onLogout, children }) => {
   const location = useLocation();
+  const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-3xl pb-24 animate-fade" data-testid="mobile-shell-container">
@@ -48,7 +52,7 @@ export const MobileShell = ({ title, subtitle, user, onLogout, children }) => {
                 data-testid="header-logout-button"
               >
                 <LogOut className="mr-1 h-4 w-4" />
-                Logout
+                {t(lang, "shell.logout")}
               </Button>
             </div>
           </div>
@@ -56,6 +60,7 @@ export const MobileShell = ({ title, subtitle, user, onLogout, children }) => {
             {quickLinks.map((item) => {
               const Icon = item.icon;
               const active = location.pathname.startsWith(item.to);
+              const label = t(lang, item.labelKey);
               return (
                 <Link
                   key={item.to}
@@ -63,10 +68,10 @@ export const MobileShell = ({ title, subtitle, user, onLogout, children }) => {
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 py-2 text-xs font-semibold transition-colors ${
                     active ? "bg-primary text-white" : "bg-white text-foreground hover:bg-accent/35"
                   }`}
-                  data-testid={`quick-link-${item.label.toLowerCase()}`}
+                  data-testid={`quick-link-${item.labelKey.replace('shell.', '')}`}
                 >
                   <Icon className="h-3.5 w-3.5" />
-                  {item.label}
+                  {label}
                 </Link>
               );
             })}
@@ -82,6 +87,7 @@ export const MobileShell = ({ title, subtitle, user, onLogout, children }) => {
         {bottomLinks.map((item) => {
           const Icon = item.icon;
           const active = location.pathname.startsWith(item.to);
+          const label = t(lang, item.labelKey);
           return (
             <Link
               key={item.to}
@@ -89,10 +95,10 @@ export const MobileShell = ({ title, subtitle, user, onLogout, children }) => {
               className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
                 active ? "text-primary" : "text-muted-foreground hover:text-primary"
               }`}
-              data-testid={`bottom-nav-${item.label.toLowerCase()}`}
+              data-testid={`bottom-nav-${item.labelKey.replace('shell.', '')}`}
             >
               <Icon className="h-4 w-4" />
-              {item.label}
+              {label}
             </Link>
           );
         })}

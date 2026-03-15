@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SendHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { MobileShell } from "@/components/layout/MobileShell";
@@ -6,21 +6,31 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import api from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 const avatarImage =
   "https://images.unsplash.com/photo-1676293038938-e9b489e47587?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzF8MHwxfHNlYXJjaHwxfHxmcmllbmRseSUyMDNkJTIwaWxsdXN0cmF0aW9uJTIwYmxhY2slMjB3b21hbiUyMHRlYWNoZXIlMjBhdmF0YXJ8ZW58MHx8fHwxNzczMzM5NjIyfDA&ixlib=rb-4.1.0&q=85";
 
-const suggestions = ["What is coding?", "Explain HTML", "Help me fix my code"];
-
 export const TutorPage = ({ user, onLogout }) => {
-  const [messages, setMessages] = useState([
-    {
-      role: "assistant",
-      text: "Hello Mama! I am MamaAI. I can explain coding in simple words and help fix beginner code.",
-    },
-  ]);
+  const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const suggestions = [
+    t(lang, "tutor.suggestion1"),
+    t(lang, "tutor.suggestion2"),
+    t(lang, "tutor.suggestion3"),
+  ];
+
+  useEffect(() => {
+    setMessages([
+      {
+        role: "assistant",
+        text: t(lang, "tutor.intro"),
+      },
+    ]);
+  }, [lang]);
 
   const sendMessage = async (rawText) => {
     const text = rawText.trim();
@@ -36,7 +46,7 @@ export const TutorPage = ({ user, onLogout }) => {
       });
       setMessages((prev) => [...prev, { role: "assistant", text: response.data.answer }]);
     } catch (error) {
-      toast.error("MamaAI is busy right now. Please try again.");
+      toast.error(t(lang, "tutor.error"));
       console.error(error);
     } finally {
       setLoading(false);
@@ -44,14 +54,14 @@ export const TutorPage = ({ user, onLogout }) => {
   };
 
   return (
-    <MobileShell title="MamaAI Tutor" subtitle="Friendly beginner coding assistant" user={user} onLogout={onLogout}>
+    <MobileShell title={t(lang, "tutor.title")} subtitle={t(lang, "tutor.subtitle")} user={user} onLogout={onLogout}>
       <Card className="rounded-2xl border-none shadow-sm" data-testid="tutor-header-card">
         <CardContent className="flex items-center gap-3 p-4">
           <img src={avatarImage} alt="Friendly MamaAI Tutor Avatar" className="h-14 w-14 rounded-full object-cover" loading="lazy" data-testid="tutor-avatar-image" />
           <div>
             <h2 className="text-lg font-bold">MamaAI</h2>
             <p className="text-sm text-muted-foreground" data-testid="tutor-header-description">
-              Ask questions in simple words. I explain step by step.
+              {t(lang, "tutor.header")}
             </p>
           </div>
         </CardContent>
@@ -59,7 +69,7 @@ export const TutorPage = ({ user, onLogout }) => {
 
       <Card className="rounded-2xl border-none shadow-sm" data-testid="tutor-chat-card">
         <CardHeader>
-          <CardTitle className="text-lg">Chat</CardTitle>
+          <CardTitle className="text-lg">{t(lang, "tutor.chat")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-2" data-testid="tutor-suggestion-list">
@@ -91,7 +101,7 @@ export const TutorPage = ({ user, onLogout }) => {
             ))}
             {loading ? (
               <p className="text-sm text-muted-foreground" data-testid="tutor-loading-message">
-                MamaAI is typing...
+                {t(lang, "tutor.typing")}
               </p>
             ) : null}
           </div>
@@ -107,7 +117,7 @@ export const TutorPage = ({ user, onLogout }) => {
             <Input
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="Type your coding question..."
+              placeholder={t(lang, "tutor.placeholder")}
               className="min-h-[44px] rounded-xl bg-stone-50"
               data-testid="tutor-input-field"
             />

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 const templates = {
   html: "<h1>Hello KodeMamas</h1>\n<p>I can build websites!</p>",
@@ -22,8 +23,13 @@ export const PlaygroundPage = ({ user, onLogout }) => {
   ]);
   const [language, setLanguage] = useState("html");
   const [code, setCode] = useState(templates.html);
-  const [output, setOutput] = useState("Your output will appear here.");
+  const [output, setOutput] = useState("");
   const [outputMode, setOutputMode] = useState("text");
+  const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
+
+  useEffect(() => {
+    setOutput(t(lang, "playground.placeholder"));
+  }, [lang]);
 
   useEffect(() => {
     const loadProgrammingLanguages = async () => {
@@ -41,7 +47,7 @@ export const PlaygroundPage = ({ user, onLogout }) => {
 
   const resetTemplate = () => {
     setCode(templates[language]);
-    setOutput("Template reset.");
+    setOutput(t(lang, "playground.resetDone"));
     setOutputMode("text");
   };
 
@@ -55,7 +61,7 @@ export const PlaygroundPage = ({ user, onLogout }) => {
     if (language === "javascript") {
       try {
         const result = Function(`"use strict"; ${code}`)();
-        setOutput(result !== undefined ? String(result) : "JavaScript ran successfully. Check browser console too.");
+        setOutput(result !== undefined ? String(result) : t(lang, "playground.jsDone"));
       } catch (error) {
         setOutput(`Error: ${error.message}`);
       }
@@ -64,24 +70,24 @@ export const PlaygroundPage = ({ user, onLogout }) => {
     }
 
     if (language === "css") {
-      setOutput("CSS looks good! Pair this with HTML in the HTML playground template to style your page.");
+      setOutput(t(lang, "playground.cssTip"));
       setOutputMode("text");
       return;
     }
 
     if (code.toLowerCase().includes("msgbox") && code.toLowerCase().includes("dim")) {
-      setOutput("Visual Basic structure looks good! Your code uses variables and a message box.");
+      setOutput(t(lang, "playground.vbGood"));
     } else {
-      setOutput("Tip: Use Dim for variables and MsgBox to show output.");
+      setOutput(t(lang, "playground.vbTip"));
     }
     setOutputMode("text");
   };
 
   return (
-    <MobileShell title="Coding Playground" subtitle="Practice HTML, JavaScript & Visual Basic" user={user} onLogout={onLogout}>
+    <MobileShell title={t(lang, "playground.title")} subtitle={t(lang, "playground.subtitle")} user={user} onLogout={onLogout}>
       <Card className="rounded-2xl border-none shadow-sm" data-testid="playground-editor-card">
         <CardHeader>
-          <CardTitle className="text-lg">Try your code</CardTitle>
+          <CardTitle className="text-lg">{t(lang, "playground.try")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <select
@@ -104,10 +110,10 @@ export const PlaygroundPage = ({ user, onLogout }) => {
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button onClick={runCode} className="min-h-[44px] rounded-full bg-primary text-white" data-testid="playground-run-button">
-              <Play className="mr-2 h-4 w-4" /> Run Code
+              <Play className="mr-2 h-4 w-4" /> {t(lang, "playground.run")}
             </Button>
             <Button variant="outline" onClick={resetTemplate} className="min-h-[44px] rounded-full" data-testid="playground-reset-button">
-              <RefreshCw className="mr-2 h-4 w-4" /> Reset Template
+              <RefreshCw className="mr-2 h-4 w-4" /> {t(lang, "playground.reset")}
             </Button>
           </div>
         </CardContent>
@@ -115,7 +121,7 @@ export const PlaygroundPage = ({ user, onLogout }) => {
 
       <Card className="rounded-2xl border-none shadow-sm" data-testid="playground-output-card">
         <CardHeader>
-          <CardTitle className="text-lg">Output</CardTitle>
+          <CardTitle className="text-lg">{t(lang, "playground.output")}</CardTitle>
         </CardHeader>
         <CardContent>
           {outputMode === "html" ? (

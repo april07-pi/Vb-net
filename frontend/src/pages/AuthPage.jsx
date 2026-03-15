@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import api from "@/lib/api";
-import { LANGUAGES } from "@/lib/i18n";
+import { LANGUAGES, t } from "@/lib/i18n";
 
 export const AuthPage = ({ onAuthSuccess }) => {
   const navigate = useNavigate();
@@ -61,7 +61,7 @@ export const AuthPage = ({ onAuthSuccess }) => {
       navigate("/dashboard");
     } catch (requestError) {
       const apiMessage = requestError.response?.data?.detail;
-      setError(apiMessage || "Unable to authenticate. Please check your details.");
+      setError(apiMessage || t(form.language, "auth.error"));
     } finally {
       setLoading(false);
     }
@@ -72,10 +72,10 @@ export const AuthPage = ({ onAuthSuccess }) => {
       <Card className="w-full rounded-3xl border-none shadow-lg" data-testid="auth-form-card">
         <CardHeader className="space-y-2">
           <CardTitle className="text-3xl font-bold text-foreground" data-testid="auth-form-title">
-            {isSignup ? "Create your KodeMamas account" : "Welcome back Mama"}
+            {isSignup ? t(form.language, "auth.signupTitle") : t(form.language, "auth.loginTitle")}
           </CardTitle>
           <p className="text-sm text-muted-foreground" data-testid="auth-form-subtitle">
-            Simple mobile signup with your phone number.
+            {t(form.language, "auth.subtitle")}
           </p>
         </CardHeader>
         <CardContent>
@@ -83,7 +83,7 @@ export const AuthPage = ({ onAuthSuccess }) => {
             {isSignup ? (
               <div className="space-y-2">
                 <label className="text-sm font-semibold" htmlFor="auth-name-input" data-testid="auth-name-label">
-                  Full name
+                  {t(form.language, "auth.fullName")}
                 </label>
                 <Input
                   id="auth-name-input"
@@ -99,7 +99,7 @@ export const AuthPage = ({ onAuthSuccess }) => {
 
             <div className="space-y-2">
               <label className="text-sm font-semibold" htmlFor="auth-phone-input" data-testid="auth-phone-label">
-                Phone number
+                {t(form.language, "auth.phone")}
               </label>
               <Input
                 id="auth-phone-input"
@@ -114,7 +114,7 @@ export const AuthPage = ({ onAuthSuccess }) => {
 
             <div className="space-y-2">
               <label className="text-sm font-semibold" htmlFor="auth-password-input" data-testid="auth-password-label">
-                Password
+                {t(form.language, "auth.password")}
               </label>
               <Input
                 id="auth-password-input"
@@ -130,7 +130,7 @@ export const AuthPage = ({ onAuthSuccess }) => {
 
             <div className="space-y-2">
               <label className="text-sm font-semibold" htmlFor="auth-language-select" data-testid="auth-language-label">
-                Preferred language
+                {t(form.language, "auth.preferredLanguage")}
               </label>
               <select
                 id="auth-language-select"
@@ -149,7 +149,7 @@ export const AuthPage = ({ onAuthSuccess }) => {
 
             {error ? (
               <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" data-testid="auth-error-message">
-                {error}
+                {error || t(form.language, "auth.error")}
               </p>
             ) : null}
 
@@ -159,7 +159,7 @@ export const AuthPage = ({ onAuthSuccess }) => {
               className="min-h-[48px] w-full rounded-full bg-primary text-white hover:bg-primary/90"
               data-testid="auth-submit-button"
             >
-              {loading ? "Please wait..." : isSignup ? "Sign up" : "Login"}
+              {loading ? t(form.language, "auth.wait") : isSignup ? t(form.language, "auth.signUp") : t(form.language, "auth.login")}
             </Button>
 
             <Button
@@ -169,11 +169,11 @@ export const AuthPage = ({ onAuthSuccess }) => {
               className="min-h-[44px] w-full rounded-full"
               data-testid="auth-switch-mode-button"
             >
-              {isSignup ? "Already have an account? Login" : "Need an account? Sign up"}
+              {isSignup ? t(form.language, "auth.switchToLogin") : t(form.language, "auth.switchToSignup")}
             </Button>
 
             <p className="text-center text-xs text-muted-foreground" data-testid="auth-low-data-note">
-              Designed for low data usage and slower connections.
+              {t(form.language, "auth.lowData")}
             </p>
           </form>
         </CardContent>

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/api";
 import { addOfflineCompletion, getCoursePack } from "@/lib/offline";
+import { t } from "@/lib/i18n";
 
 export const LessonPage = ({ user, onLogout }) => {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export const LessonPage = ({ user, onLogout }) => {
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState("");
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
 
   useEffect(() => {
     const handleOnline = () => setIsOffline(false);
@@ -45,27 +47,27 @@ export const LessonPage = ({ user, onLogout }) => {
       if (offlineLesson) {
         setLesson(offlineLesson);
       } else {
-        toast.error("Lesson not available offline yet. Download the course pack first.");
+        toast.error(t(lang, "lesson.offlineNotAvailable"));
       }
     };
     loadLesson();
-  }, [courseId, lessonId]);
+  }, [courseId, lessonId, lang]);
 
   const checkExercise = () => {
     if (!lesson?.solution_keywords?.length) {
-      setFeedback("Great effort! Continue practicing.");
+      setFeedback(t(lang, "lesson.feedbackContinue"));
       return;
     }
     const lower = answer.toLowerCase();
     const matched = lesson.solution_keywords.some((keyword) => lower.includes(keyword.toLowerCase()));
-    setFeedback(matched ? "Good job! You used the right coding idea." : "Nice try. Add the key coding terms from the example.");
+    setFeedback(matched ? t(lang, "lesson.feedbackGood") : t(lang, "lesson.feedbackTry"));
   };
 
   const completeLesson = async () => {
     const payload = { course_id: courseId, lesson_id: lessonId, answer };
     if (!navigator.onLine) {
       addOfflineCompletion(payload);
-      toast.success("Saved offline. It will sync when internet returns.");
+      toast.success(t(lang, "lesson.savedOffline"));
       navigate("/offline");
       return;
     }
@@ -81,28 +83,28 @@ export const LessonPage = ({ user, onLogout }) => {
 
   if (!lesson) {
     return (
-      <MobileShell title="Lesson" subtitle="Loading lesson" user={user} onLogout={onLogout}>
+      <MobileShell title="Lesson" subtitle={t(lang, "lesson.loading")} user={user} onLogout={onLogout}>
         <Card className="rounded-2xl border-none shadow-sm" data-testid="lesson-loading-card">
-          <CardContent className="p-4 text-sm text-muted-foreground">Loading lesson content...</CardContent>
+          <CardContent className="p-4 text-sm text-muted-foreground">{t(lang, "lesson.loading")}</CardContent>
         </Card>
       </MobileShell>
     );
   }
 
   return (
-    <MobileShell title={lesson.title} subtitle="Step-by-step learning" user={user} onLogout={onLogout}>
+    <MobileShell title={lesson.title} subtitle={t(lang, "lesson.subtitle")} user={user} onLogout={onLogout}>
       {isOffline ? (
         <Card className="rounded-2xl border-none bg-secondary/10 shadow-sm" data-testid="lesson-offline-banner">
           <CardContent className="flex items-center gap-2 p-3 text-sm text-secondary">
             <WifiOff className="h-4 w-4" />
-            You are offline. Progress will sync later.
+            {t(lang, "lesson.offline")}
           </CardContent>
         </Card>
       ) : null}
 
       <Card className="rounded-2xl border-none shadow-sm" data-testid="lesson-explanation-card">
         <CardHeader>
-          <CardTitle className="text-lg">Simple Explanation</CardTitle>
+          <CardTitle className="text-lg">{t(lang, "lesson.explanation")}</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-sm leading-relaxed text-foreground" data-testid="lesson-explanation-text">
@@ -113,7 +115,7 @@ export const LessonPage = ({ user, onLogout }) => {
 
       <Card className="rounded-2xl border-none shadow-sm" data-testid="lesson-code-example-card">
         <CardHeader>
-          <CardTitle className="text-lg">Code Example</CardTitle>
+          <CardTitle className="text-lg">{t(lang, "lesson.codeExample")}</CardTitle>
         </CardHeader>
         <CardContent>
           <pre className="overflow-auto rounded-xl bg-[#264653] p-4 text-xs text-white" data-testid="lesson-code-example-text">
@@ -124,7 +126,7 @@ export const LessonPage = ({ user, onLogout }) => {
 
       <Card className="rounded-2xl border-none shadow-sm" data-testid="lesson-exercise-card">
         <CardHeader>
-          <CardTitle className="text-lg">Interactive Exercise</CardTitle>
+          <CardTitle className="text-lg">{t(lang, "lesson.exercise")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground" data-testid="lesson-exercise-prompt">
@@ -134,7 +136,7 @@ export const LessonPage = ({ user, onLogout }) => {
             value={answer}
             onChange={(event) => setAnswer(event.target.value)}
             className="min-h-[140px] rounded-xl bg-stone-50"
-            placeholder="Type your answer here"
+            placeholder={t(lang, "lesson.answerPlaceholder")}
             data-testid="lesson-exercise-input"
           />
           {feedback ? (
@@ -144,11 +146,11 @@ export const LessonPage = ({ user, onLogout }) => {
           ) : null}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button variant="outline" onClick={checkExercise} className="min-h-[44px] rounded-full" data-testid="lesson-check-answer-button">
-              Check Exercise
+              {t(lang, "lesson.check")}
             </Button>
             <Button onClick={completeLesson} className="min-h-[44px] rounded-full bg-primary text-white" data-testid="lesson-complete-button">
               <CheckCircle2 className="mr-2 h-4 w-4" />
-              Complete + Earn XP
+              {t(lang, "lesson.complete")}
             </Button>
           </div>
         </CardContent>

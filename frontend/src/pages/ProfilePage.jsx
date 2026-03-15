@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import api from "@/lib/api";
 import { labelForLanguage } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
 export const ProfilePage = ({ user, setUser, onLogout }) => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
+  const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -27,7 +29,7 @@ export const ProfilePage = ({ user, setUser, onLogout }) => {
   };
 
   return (
-    <MobileShell title="Profile" subtitle="Track your achievements" user={user} onLogout={logout}>
+    <MobileShell title={t(lang, "profile.title")} subtitle={t(lang, "profile.subtitle")} user={user} onLogout={logout}>
       <Card className="rounded-2xl border-none shadow-sm" data-testid="profile-summary-card">
         <CardContent className="space-y-3 p-4">
           <div className="flex items-center gap-2">
@@ -37,7 +39,7 @@ export const ProfilePage = ({ user, setUser, onLogout }) => {
             </p>
           </div>
           <p className="text-sm text-muted-foreground" data-testid="profile-language-value">
-            Language: {labelForLanguage(profile?.language || user?.language || "en")}
+            {t(lang, "profile.language")}: {labelForLanguage(profile?.language || user?.language || "en")}
           </p>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-muted/45 p-2" data-testid="profile-xp-block">
@@ -67,7 +69,7 @@ export const ProfilePage = ({ user, setUser, onLogout }) => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Award className="h-5 w-5 text-accent-foreground" />
-            Badges
+            {t(lang, "profile.badges")}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2" data-testid="profile-badge-list">
@@ -79,7 +81,7 @@ export const ProfilePage = ({ user, setUser, onLogout }) => {
             ))
           ) : (
             <p className="text-sm text-muted-foreground" data-testid="profile-no-badges-text">
-              No badges yet. Keep learning to unlock your first one.
+              {t(lang, "profile.noBadges")}
             </p>
           )}
         </CardContent>
@@ -89,7 +91,7 @@ export const ProfilePage = ({ user, setUser, onLogout }) => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <BookOpenText className="h-5 w-5 text-primary" />
-            Completed courses
+            {t(lang, "profile.courses")}
           </CardTitle>
         </CardHeader>
         <CardContent data-testid="profile-completed-courses-list">
@@ -103,14 +105,14 @@ export const ProfilePage = ({ user, setUser, onLogout }) => {
             </ul>
           ) : (
             <p className="text-sm text-muted-foreground" data-testid="profile-no-courses-text">
-              You have not completed a full course yet.
+              {t(lang, "profile.noCourses")}
             </p>
           )}
         </CardContent>
       </Card>
 
       <Button onClick={logout} variant="outline" className="min-h-[44px] w-full rounded-full" data-testid="profile-logout-button">
-        Logout
+        {t(lang, "shell.logout")}
       </Button>
     </MobileShell>
   );
