@@ -54,6 +54,13 @@ Required modules:
 - Hardened auth setup by requiring JWT secret key from environment.
 - Regression tested backend + frontend (latest report: `/app/test_reports/iteration_2.json`, success 100%).
 
+### 2026-03-15 (Localization expansion)
+- Implemented 11 South African language support wiring across frontend language system and backend localized responses.
+- Added translation key engine (`t(lang, key)`) and integrated language-aware labels across landing, auth, dashboard, lesson, playground, tutor, community, profile, offline, and shared shell navigation.
+- Localized backend dashboard welcome message and daily mission titles based on learner language.
+- Extended MamaAI greeting behavior for all South African language codes.
+- Added and passed localization regression tests (`/app/test_reports/iteration_3.json`, backend+frontend 100%).
+
 ## Prioritized Backlog
 ### P0 (Critical)
 - Replace static JWT secret in env with rotated secure secret management policy.
