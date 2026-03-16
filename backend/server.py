@@ -6,13 +6,19 @@ import os
 import uuid
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from motor.motor_asyncio import AsyncIOMotorClient
 from passlib.context import CryptContext
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.cors import CORSMiddleware
+
+try:
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+except ImportError:  # pragma: no cover
+    LlmChat = None
+    UserMessage = None
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -25,6 +31,9 @@ db = client[db_name]
 JWT_SECRET = os.environ["JWT_SECRET_KEY"]
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7
+EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY", "")
+MAMAAI_PROVIDER = "openai"
+MAMAAI_MODEL = "gpt-5.2"
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
@@ -344,12 +353,14 @@ class LeaderboardEntry(BaseModel):
 class CommunityPostCreate(BaseModel):
     title: str
     content: str
+    category: str = "general"
 
 
 class CommunityPost(BaseModel):
     id: str
     user_id: str
     user_name: str
+    category: str
     title: str
     content: str
     created_at: str
@@ -362,6 +373,29 @@ class TutorChatRequest(BaseModel):
 
 class TutorChatResponse(BaseModel):
     answer: str
+    mode: str = "fallback"
+
+
+class TutorHistoryItem(BaseModel):
+    id: str
+    role: str
+    text: str
+    created_at: str
+
+
+class LanguageUpdateRequest(BaseModel):
+    language: str
+
+
+class CertificateResponse(BaseModel):
+    title: str
+    learner_name: str
+    level: str
+    xp: int
+    completed_lessons: int
+    completed_courses: int
+    issued_at: str
+    message: str
 
 
 class OfflinePackResponse(BaseModel):
@@ -507,6 +541,51 @@ def build_tutor_reply(message: str, language: str) -> str:
     return intro + responses["default"].get(language, responses["default"]["en"])
 
 
+def supported_language_codes() -> set[str]:
+    return {item["code"] for item in LANGUAGE_OPTIONS}
+
+
+async def llm_tutor_response(user_doc: Dict, message: str, language: str) -> Optional[str]:
+    if not (EMERGENT_LLM_KEY and LlmChat and UserMessage):
+        return None
+
+    history = (
+        await db.tutor_messages.find({"user_id": user_doc["id"]}, {"_id": 0})
+        .sort("created_at", -1)
+        .limit(6)
+        .to_list(6)
+    )
+    ordered_history = list(reversed(history))
+    history_text = "\n".join([f"{item.get('role', 'user')}: {item.get('text', '')}" for item in ordered_history])
+
+    lang_name = next((item["label"] for item in LANGUAGE_OPTIONS if item["code"] == language), "English")
+    system_message = (
+        "You are MamaAI, a warm coding tutor for beginners in African townships. "
+        "Use simple words, short steps, and practical examples. "
+        "Always respond in the selected language when possible."
+    )
+    prompt_text = (
+        f"Selected language: {lang_name} ({language}).\n"
+        f"Learner name: {user_doc.get('name', 'Mama Learner')}\n"
+        f"Recent chat:\n{history_text if history_text else 'No previous messages.'}\n\n"
+        f"User question: {message}\n"
+        "Give a beginner-friendly answer in 4-7 short sentences."
+    )
+
+    try:
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"mamai-{user_doc['id']}",
+            system_message=system_message,
+        ).with_model(MAMAAI_PROVIDER, MAMAAI_MODEL)
+        response_text = await chat.send_message(UserMessage(text=prompt_text))
+        if not response_text:
+            return None
+        return str(response_text).strip()
+    except Exception:
+        return None
+
+
 def evaluate_answer(answer: str, keywords: List[str]) -> bool:
     if not answer:
         return False
@@ -648,6 +727,9 @@ async def get_programming_languages() -> List[ProgrammingLanguageOption]:
 
 @api_router.post("/auth/signup", response_model=AuthResponse)
 async def signup(payload: UserSignupRequest) -> AuthResponse:
+    if payload.language not in supported_language_codes():
+        raise HTTPException(status_code=400, detail="Unsupported language code")
+
     existing = await db.users.find_one({"phone": payload.phone}, {"_id": 0, "id": 1})
     if existing:
         raise HTTPException(status_code=400, detail="Phone number is already registered")
@@ -829,17 +911,40 @@ async def get_profile(current_user: Dict = Depends(get_user_or_401)) -> ProfileR
 
 
 @api_router.get("/community/posts", response_model=List[CommunityPost])
-async def get_posts() -> List[CommunityPost]:
-    posts = await db.posts.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
-    return [CommunityPost(**post) for post in posts]
+async def get_posts(
+    search: str = Query(default="", max_length=120),
+    category: str = Query(default="all", max_length=40),
+) -> List[CommunityPost]:
+    query_filter: Dict = {}
+    if category and category != "all":
+        query_filter["category"] = category
+    if search:
+        query_filter["$or"] = [
+            {"title": {"$regex": search, "$options": "i"}},
+            {"content": {"$regex": search, "$options": "i"}},
+            {"user_name": {"$regex": search, "$options": "i"}},
+        ]
+
+    posts = await db.posts.find(query_filter, {"_id": 0}).sort("created_at", -1).to_list(200)
+    normalized_posts = []
+    for post in posts:
+        if not post.get("category"):
+            post["category"] = "general"
+        normalized_posts.append(CommunityPost(**post))
+    return normalized_posts
 
 
 @api_router.post("/community/posts", response_model=CommunityPost)
 async def create_post(payload: CommunityPostCreate, current_user: Dict = Depends(get_user_or_401)) -> CommunityPost:
+    normalized_category = payload.category.strip().lower() if payload.category else "general"
+    if normalized_category not in {"general", "question", "project", "help"}:
+        normalized_category = "general"
+
     post = {
         "id": str(uuid.uuid4()),
         "user_id": current_user["id"],
         "user_name": current_user["name"],
+        "category": normalized_category,
         "title": payload.title.strip(),
         "content": payload.content.strip(),
         "created_at": utc_iso_now(),
@@ -851,8 +956,71 @@ async def create_post(payload: CommunityPostCreate, current_user: Dict = Depends
 @api_router.post("/tutor/chat", response_model=TutorChatResponse)
 async def chat_with_tutor(payload: TutorChatRequest, current_user: Dict = Depends(get_user_or_401)) -> TutorChatResponse:
     lang = payload.language or current_user.get("language", "en")
-    answer = build_tutor_reply(payload.message, lang)
-    return TutorChatResponse(answer=answer)
+    learner_question = payload.message.strip()
+
+    llm_answer = await llm_tutor_response(current_user, learner_question, lang)
+    answer = llm_answer if llm_answer else build_tutor_reply(learner_question, lang)
+    mode = "llm" if llm_answer else "fallback"
+
+    question_message = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["id"],
+        "role": "user",
+        "text": learner_question,
+        "created_at": utc_iso_now(),
+    }
+    answer_message = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["id"],
+        "role": "assistant",
+        "text": answer,
+        "created_at": utc_iso_now(),
+    }
+    await db.tutor_messages.insert_many([question_message, answer_message])
+    return TutorChatResponse(answer=answer, mode=mode)
+
+
+@api_router.get("/tutor/history", response_model=List[TutorHistoryItem])
+async def get_tutor_history(current_user: Dict = Depends(get_user_or_401)) -> List[TutorHistoryItem]:
+    history = (
+        await db.tutor_messages.find({"user_id": current_user["id"]}, {"_id": 0})
+        .sort("created_at", -1)
+        .limit(40)
+        .to_list(40)
+    )
+    ordered = list(reversed(history))
+    return [TutorHistoryItem(**item) for item in ordered]
+
+
+@api_router.patch("/profile/language", response_model=ProfileResponse)
+async def update_language(payload: LanguageUpdateRequest, current_user: Dict = Depends(get_user_or_401)) -> ProfileResponse:
+    if payload.language not in supported_language_codes():
+        raise HTTPException(status_code=400, detail="Unsupported language code")
+
+    await db.users.update_one(
+        {"id": current_user["id"]},
+        {"$set": {"language": payload.language, "updated_at": utc_iso_now()}},
+    )
+    updated_user = await db.users.find_one({"id": current_user["id"]}, {"_id": 0})
+    if not updated_user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return ProfileResponse(user=to_public_user(updated_user))
+
+
+@api_router.get("/achievements/certificate", response_model=CertificateResponse)
+async def generate_certificate(current_user: Dict = Depends(get_user_or_401)) -> CertificateResponse:
+    completed_lessons = len(current_user.get("completed_lessons", []))
+    completed_courses = len(current_user.get("completed_courses", []))
+    return CertificateResponse(
+        title="KodeMamas Learning Certificate",
+        learner_name=current_user.get("name", "Learner"),
+        level=current_user.get("level", "Beginner"),
+        xp=int(current_user.get("xp", 0)),
+        completed_lessons=completed_lessons,
+        completed_courses=completed_courses,
+        issued_at=utc_iso_now(),
+        message="This certificate celebrates your coding progress and consistency.",
+    )
 
 
 @api_router.post("/offline/download/{course_id}", response_model=OfflinePackResponse)

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getOfflineQueue, listDownloadedPacks } from "@/lib/offline";
 import { t } from "@/lib/i18n";
 
-export const OfflinePage = ({ user, onLogout, onSync }) => {
+export const OfflinePage = ({ user, onLogout, onSync, onLanguageChange }) => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [queue, setQueue] = useState(getOfflineQueue());
   const [packs, setPacks] = useState(listDownloadedPacks());
@@ -40,7 +40,7 @@ export const OfflinePage = ({ user, onLogout, onSync }) => {
   };
 
   return (
-    <MobileShell title={t(lang, "offline.title")} subtitle={t(lang, "offline.subtitle")} user={user} onLogout={onLogout}>
+    <MobileShell title={t(lang, "offline.title")} subtitle={t(lang, "offline.subtitle")} user={user} onLogout={onLogout} onLanguageChange={onLanguageChange}>
       <Card className="rounded-2xl border-none shadow-sm" data-testid="offline-status-card">
         <CardContent className="flex items-center justify-between p-4">
           <p className="flex items-center gap-2 text-sm font-semibold" data-testid="offline-network-status">

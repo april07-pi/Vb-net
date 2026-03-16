@@ -10,7 +10,7 @@ import api from "@/lib/api";
 import { addOfflineCompletion, getCoursePack } from "@/lib/offline";
 import { t } from "@/lib/i18n";
 
-export const LessonPage = ({ user, onLogout }) => {
+export const LessonPage = ({ user, onLogout, onLanguageChange }) => {
   const navigate = useNavigate();
   const { courseId, lessonId } = useParams();
   const [lesson, setLesson] = useState(null);
@@ -83,7 +83,7 @@ export const LessonPage = ({ user, onLogout }) => {
 
   if (!lesson) {
     return (
-      <MobileShell title="Lesson" subtitle={t(lang, "lesson.loading")} user={user} onLogout={onLogout}>
+      <MobileShell title="Lesson" subtitle={t(lang, "lesson.loading")} user={user} onLogout={onLogout} onLanguageChange={onLanguageChange}>
         <Card className="rounded-2xl border-none shadow-sm" data-testid="lesson-loading-card">
           <CardContent className="p-4 text-sm text-muted-foreground">{t(lang, "lesson.loading")}</CardContent>
         </Card>
@@ -92,7 +92,7 @@ export const LessonPage = ({ user, onLogout }) => {
   }
 
   return (
-    <MobileShell title={lesson.title} subtitle={t(lang, "lesson.subtitle")} user={user} onLogout={onLogout}>
+    <MobileShell title={lesson.title} subtitle={t(lang, "lesson.subtitle")} user={user} onLogout={onLogout} onLanguageChange={onLanguageChange}>
       {isOffline ? (
         <Card className="rounded-2xl border-none bg-secondary/10 shadow-sm" data-testid="lesson-offline-banner">
           <CardContent className="flex items-center gap-2 p-3 text-sm text-secondary">

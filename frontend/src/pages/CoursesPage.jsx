@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Download, PlayCircle } from "lucide-react";
+import { Download, PlayCircle, Search } from "lucide-react";
 import { toast } from "sonner";
 import { MobileShell } from "@/components/layout/MobileShell";
 import { Button } from "@/components/ui/button";
@@ -10,10 +10,11 @@ import api from "@/lib/api";
 import { saveCoursePack } from "@/lib/offline";
 import { t } from "@/lib/i18n";
 
-export const CoursesPage = ({ user, onLogout }) => {
+export const CoursesPage = ({ user, onLogout, onLanguageChange }) => {
   const navigate = useNavigate();
   const [courses, setCourses] = useState([]);
   const [completedLessons, setCompletedLessons] = useState([]);
+  const [search, setSearch] = useState("");
   const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
 
   const loadData = async () => {
@@ -51,10 +52,46 @@ export const CoursesPage = ({ user, onLogout }) => {
     }
   };
 
+  const filteredCourses = courses.filter((course) => {
+    const lower = search.toLowerCase();
+    return (
+      course.title.toLowerCase().includes(lower)
+      || course.description.toLowerCase().includes(lower)
+      || course.lessons.some((lesson) => lesson.title.toLowerCase().includes(lower))
+    );
+  });
+
+  const resumeTarget = filteredCourses
+    .flatMap((course) => course.lessons.map((lesson) => ({ courseId: course.id, lessonId: lesson.id })))
+    .find((item) => !completedLessons.includes(`${item.courseId}:${item.lessonId}`));
+
   return (
-    <MobileShell title={t(lang, "courses.title")} subtitle={t(lang, "courses.subtitle")} user={user} onLogout={onLogout}>
+    <MobileShell title={t(lang, "courses.title")} subtitle={t(lang, "courses.subtitle")} user={user} onLogout={onLogout} onLanguageChange={onLanguageChange}>
+      <Card className="rounded-2xl border-none shadow-sm" data-testid="courses-search-card">
+        <CardContent className="space-y-3 p-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t(lang, "courses.search")}
+              className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white py-2 pl-9 pr-3 text-sm"
+              data-testid="courses-search-input"
+            />
+          </div>
+          <Button
+            disabled={!resumeTarget}
+            className="min-h-[44px] w-full rounded-full bg-secondary text-white"
+            onClick={() => resumeTarget && navigate(`/lesson/${resumeTarget.courseId}/${resumeTarget.lessonId}`)}
+            data-testid="courses-resume-button"
+          >
+            {t(lang, "courses.resume")}
+          </Button>
+        </CardContent>
+      </Card>
+
       <div className="space-y-4" data-testid="courses-page-list">
-        {courses.map((course) => {
+        {filteredCourses.map((course) => {
           const progress = courseProgress(course);
           return (
             <Card key={course.id} className="rounded-2xl border-none shadow-sm" data-testid={`course-card-${course.id}`}>

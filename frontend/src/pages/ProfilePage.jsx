@@ -8,9 +8,10 @@ import api from "@/lib/api";
 import { labelForLanguage } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
 
-export const ProfilePage = ({ user, setUser, onLogout }) => {
+export const ProfilePage = ({ user, setUser, onLogout, onLanguageChange }) => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
+  const [generatingCertificate, setGeneratingCertificate] = useState(false);
   const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
 
   useEffect(() => {
@@ -28,8 +29,35 @@ export const ProfilePage = ({ user, setUser, onLogout }) => {
     navigate("/");
   };
 
+  const downloadCertificate = async () => {
+    setGeneratingCertificate(true);
+    try {
+      const response = await api.get("/achievements/certificate");
+      const certificate = response.data;
+      const content = [
+        certificate.title,
+        `Learner: ${certificate.learner_name}`,
+        `Level: ${certificate.level}`,
+        `XP: ${certificate.xp}`,
+        `Completed Lessons: ${certificate.completed_lessons}`,
+        `Completed Courses: ${certificate.completed_courses}`,
+        `Issued At: ${new Date(certificate.issued_at).toLocaleString()}`,
+        certificate.message,
+      ].join("\n");
+
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "kodemamas-certificate.txt";
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } finally {
+      setGeneratingCertificate(false);
+    }
+  };
+
   return (
-    <MobileShell title={t(lang, "profile.title")} subtitle={t(lang, "profile.subtitle")} user={user} onLogout={logout}>
+    <MobileShell title={t(lang, "profile.title")} subtitle={t(lang, "profile.subtitle")} user={user} onLogout={logout} onLanguageChange={onLanguageChange}>
       <Card className="rounded-2xl border-none shadow-sm" data-testid="profile-summary-card">
         <CardContent className="space-y-3 p-4">
           <div className="flex items-center gap-2">
@@ -110,6 +138,10 @@ export const ProfilePage = ({ user, setUser, onLogout }) => {
           )}
         </CardContent>
       </Card>
+
+      <Button onClick={downloadCertificate} className="min-h-[44px] w-full rounded-full bg-secondary text-white" data-testid="profile-download-certificate-button">
+        {generatingCertificate ? t(lang, "profile.preparingCert") : t(lang, "profile.downloadCert")}
+      </Button>
 
       <Button onClick={logout} variant="outline" className="min-h-[44px] w-full rounded-full" data-testid="profile-logout-button">
         {t(lang, "shell.logout")}

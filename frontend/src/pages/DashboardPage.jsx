@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import api from "@/lib/api";
 import { t } from "@/lib/i18n";
 
-export const DashboardPage = ({ user, setUser, onLogout }) => {
+export const DashboardPage = ({ user, setUser, onLogout, onLanguageChange }) => {
   const navigate = useNavigate();
   const [dashboard, setDashboard] = useState(null);
   const [leaderboard, setLeaderboard] = useState([]);
@@ -55,7 +55,7 @@ export const DashboardPage = ({ user, setUser, onLogout }) => {
   };
 
   return (
-    <MobileShell title={t(lang, "dashboard.title")} subtitle={dashboard?.welcome_message} user={user} onLogout={onLogout}>
+    <MobileShell title={t(lang, "dashboard.title")} subtitle={dashboard?.welcome_message} user={user} onLogout={onLogout} onLanguageChange={onLanguageChange}>
       <section className="grid grid-cols-2 gap-3" data-testid="dashboard-metrics-grid">
         <Card className="rounded-2xl border-none shadow-sm" data-testid="dashboard-xp-card">
           <CardContent className="space-y-1 p-4">
@@ -108,6 +108,17 @@ export const DashboardPage = ({ user, setUser, onLogout }) => {
               <WifiOff className="mr-1 h-4 w-4" /> {t(lang, "shell.offline")}
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-2xl border-none bg-gradient-to-r from-secondary/20 to-primary/20 shadow-sm" data-testid="dashboard-weekly-challenge-card">
+        <CardContent className="space-y-2 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-secondary">{t(lang, "dashboard.weeklyTitle")}</p>
+          <p className="text-sm font-semibold">{t(lang, "dashboard.weeklyText")}</p>
+          <Progress value={Math.min(100, Math.round(((dashboard?.xp || 0) / 120) * 100))} className="h-3" data-testid="dashboard-weekly-challenge-progress" />
+          <p className="text-xs text-muted-foreground" data-testid="dashboard-weekly-challenge-value">
+            {t(lang, "dashboard.weeklyProgress", { xp: dashboard?.xp || 0 })}
+          </p>
         </CardContent>
       </Card>
 

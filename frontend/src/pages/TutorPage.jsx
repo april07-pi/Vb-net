@@ -11,11 +11,12 @@ import { t } from "@/lib/i18n";
 const avatarImage =
   "https://images.unsplash.com/photo-1676293038938-e9b489e47587?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzF8MHwxfHNlYXJjaHwxfHxmcmllbmRseSUyMDNkJTIwaWxsdXN0cmF0aW9uJTIwYmxhY2slMjB3b21hbiUyMHRlYWNoZXIlMjBhdmF0YXJ8ZW58MHx8fHwxNzczMzM5NjIyfDA&ixlib=rb-4.1.0&q=85";
 
-export const TutorPage = ({ user, onLogout }) => {
+export const TutorPage = ({ user, onLogout, onLanguageChange }) => {
   const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [tutorMode, setTutorMode] = useState("llm");
 
   const suggestions = [
     t(lang, "tutor.suggestion1"),
@@ -24,12 +25,19 @@ export const TutorPage = ({ user, onLogout }) => {
   ];
 
   useEffect(() => {
-    setMessages([
-      {
-        role: "assistant",
-        text: t(lang, "tutor.intro"),
-      },
-    ]);
+    const loadHistory = async () => {
+      try {
+        const response = await api.get("/tutor/history");
+        if (response.data?.length) {
+          setMessages(response.data.map((item) => ({ role: item.role, text: item.text })));
+        } else {
+          setMessages([{ role: "assistant", text: t(lang, "tutor.intro") }]);
+        }
+      } catch {
+        setMessages([{ role: "assistant", text: t(lang, "tutor.intro") }]);
+      }
+    };
+    loadHistory();
   }, [lang]);
 
   const sendMessage = async (rawText) => {
@@ -44,6 +52,7 @@ export const TutorPage = ({ user, onLogout }) => {
         message: text,
         language: user?.language || "en",
       });
+      setTutorMode(response.data.mode || "fallback");
       setMessages((prev) => [...prev, { role: "assistant", text: response.data.answer }]);
     } catch (error) {
       toast.error(t(lang, "tutor.error"));
@@ -54,7 +63,7 @@ export const TutorPage = ({ user, onLogout }) => {
   };
 
   return (
-    <MobileShell title={t(lang, "tutor.title")} subtitle={t(lang, "tutor.subtitle")} user={user} onLogout={onLogout}>
+    <MobileShell title={t(lang, "tutor.title")} subtitle={t(lang, "tutor.subtitle")} user={user} onLogout={onLogout} onLanguageChange={onLanguageChange}>
       <Card className="rounded-2xl border-none shadow-sm" data-testid="tutor-header-card">
         <CardContent className="flex items-center gap-3 p-4">
           <img src={avatarImage} alt="Friendly MamaAI Tutor Avatar" className="h-14 w-14 rounded-full object-cover" loading="lazy" data-testid="tutor-avatar-image" />
@@ -64,6 +73,14 @@ export const TutorPage = ({ user, onLogout }) => {
               {t(lang, "tutor.header")}
             </p>
           </div>
+          <span
+            className={`ml-auto rounded-full px-2 py-1 text-xs font-semibold ${
+              tutorMode === "llm" ? "bg-secondary/15 text-secondary" : "bg-accent/35 text-accent-foreground"
+            }`}
+            data-testid="tutor-mode-badge"
+          >
+            {tutorMode === "llm" ? t(lang, "tutor.modeLlm") : t(lang, "tutor.modeFallback")}
+          </span>
         </CardContent>
       </Card>
 

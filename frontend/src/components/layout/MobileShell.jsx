@@ -1,8 +1,9 @@
 import { House, BookOpen, Bot, Users, User, LogOut, WifiOff, Code } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { labelForLanguage } from "@/lib/i18n";
+import { LANGUAGES, labelForLanguage } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
+import { toast } from "sonner";
 
 const quickLinks = [
   { to: "/dashboard", labelKey: "shell.dashboard", icon: House },
@@ -18,9 +19,22 @@ const bottomLinks = quickLinks.filter((item) =>
   ["/dashboard", "/courses", "/tutor", "/community", "/profile"].includes(item.to),
 );
 
-export const MobileShell = ({ title, subtitle, user, onLogout, children }) => {
+export const MobileShell = ({ title, subtitle, user, onLogout, onLanguageChange, children }) => {
   const location = useLocation();
   const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
+
+  const handleLanguageChange = async (event) => {
+    const selected = event.target.value;
+    try {
+      if (onLanguageChange) {
+        await onLanguageChange(selected);
+      } else {
+        localStorage.setItem("kodemamas_language", selected);
+      }
+    } catch {
+      toast.error("Unable to switch language right now.");
+    }
+  };
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-3xl pb-24 animate-fade" data-testid="mobile-shell-container">
@@ -44,6 +58,22 @@ export const MobileShell = ({ title, subtitle, user, onLogout, children }) => {
               <p className="text-xs font-semibold text-secondary" data-testid="header-language">
                 {labelForLanguage(user?.language || "en")}
               </p>
+              <label className="sr-only" htmlFor="header-language-select" data-testid="header-language-select-label">
+                {t(lang, "shell.switchLanguage")}
+              </label>
+              <select
+                id="header-language-select"
+                value={user?.language || lang}
+                onChange={handleLanguageChange}
+                className="min-h-[36px] rounded-full border border-stone-300 bg-white px-2 py-1 text-xs"
+                data-testid="header-language-select"
+              >
+                {LANGUAGES.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
               <Button
                 variant="outline"
                 size="sm"

@@ -14,7 +14,7 @@ const templates = {
   "visual-basic": "Dim name As String\nname = \"Mama\"\nMsgBox(name)",
 };
 
-export const PlaygroundPage = ({ user, onLogout }) => {
+export const PlaygroundPage = ({ user, onLogout, onLanguageChange }) => {
   const [languageOptions, setLanguageOptions] = useState([
     { id: "html", label: "HTML" },
     { id: "css", label: "CSS" },
@@ -84,7 +84,7 @@ export const PlaygroundPage = ({ user, onLogout }) => {
   };
 
   return (
-    <MobileShell title={t(lang, "playground.title")} subtitle={t(lang, "playground.subtitle")} user={user} onLogout={onLogout}>
+    <MobileShell title={t(lang, "playground.title")} subtitle={t(lang, "playground.subtitle")} user={user} onLogout={onLogout} onLanguageChange={onLanguageChange}>
       <Card className="rounded-2xl border-none shadow-sm" data-testid="playground-editor-card">
         <CardHeader>
           <CardTitle className="text-lg">{t(lang, "playground.try")}</CardTitle>

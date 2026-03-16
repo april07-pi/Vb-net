@@ -42,9 +42,22 @@ function App() {
   const onAuthSuccess = useCallback((payload) => {
     localStorage.setItem(TOKEN_KEY, payload.token);
     localStorage.setItem(USER_KEY, JSON.stringify(payload.user));
+    localStorage.setItem("kodemamas_language", payload.user.language || "en");
     setToken(payload.token);
     setUser(payload.user);
   }, []);
+
+  const onLanguageChange = useCallback(
+    async (languageCode) => {
+      if (!token) return;
+      const response = await api.patch("/profile/language", { language: languageCode });
+      const updated = response.data.user;
+      localStorage.setItem(USER_KEY, JSON.stringify(updated));
+      localStorage.setItem("kodemamas_language", updated.language || languageCode);
+      setUser(updated);
+    },
+    [token],
+  );
 
   const onLogout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
@@ -90,8 +103,8 @@ function App() {
   }, [syncQueuedProgress]);
 
   const sharedProtectedProps = useMemo(
-    () => ({ user, setUser, onLogout, onSync: syncQueuedProgress }),
-    [onLogout, syncQueuedProgress, user],
+    () => ({ user, setUser, onLogout, onSync: syncQueuedProgress, onLanguageChange }),
+    [onLanguageChange, onLogout, syncQueuedProgress, user],
   );
 
   return (
