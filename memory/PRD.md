@@ -61,6 +61,16 @@ Required modules:
 - Extended MamaAI greeting behavior for all South African language codes.
 - Added and passed localization regression tests (`/app/test_reports/iteration_3.json`, backend+frontend 100%).
 
+### 2026-03-16 (Excellence upgrade sprint)
+- Upgraded MamaAI to real LLM-backed tutoring using `emergentintegrations` (`openai/gpt-5.2`) with persistent chat history in MongoDB and automatic rule-based fallback.
+- Added fail-fast reliability for tutor calls (timeout + cooldown circuit breaker) to prevent intermittent upstream failures.
+- Added global in-app language switcher in header with backend persistence via `/api/profile/language`.
+- Enhanced community experience with categories (general/question/project/help), search, and filter chips.
+- Enhanced learning UX with course search + “resume where you left off” action.
+- Added weekly challenge progress card on dashboard for stronger engagement.
+- Added profile achievement certificate endpoint and frontend download action.
+- Completed full backend/frontend regression and bug-fix cycle; intermittent tutor 502 issue mitigated.
+
 ## Prioritized Backlog
 ### P0 (Critical)
 - Replace static JWT secret in env with rotated secure secret management policy.
@@ -82,7 +92,7 @@ Required modules:
 - **P2 remaining:** Full multilingual content expansion + engagement extras.
 
 ## Next Tasks List
-1. Integrate production-grade AI model for MamaAI with language-aware prompts.
-2. Add auth rate limiting and account lockout policy for repeated failed logins.
-3. Expand all static UI text into full South African language localization packs.
-4. Add moderation tools for community discussions.
+1. Add auth rate limiting and account lockout policy for repeated failed logins.
+2. Expand all static UI text + lesson body content into fully localized 11-language packs.
+3. Add moderation/reporting tools for community discussions.
+4. Upgrade playground with secure live JavaScript sandbox + richer VB guided validator.

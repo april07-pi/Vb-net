@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
+import asyncio
 import logging
 import os
 import uuid
@@ -34,6 +35,11 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7
 EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY", "")
 MAMAAI_PROVIDER = "openai"
 MAMAAI_MODEL = "gpt-5.2"
+MAMAAI_TIMEOUT_SECONDS = 7
+MAMAAI_FAILURE_THRESHOLD = 2
+MAMAAI_COOLDOWN_SECONDS = 90
+llm_failure_count = 0
+llm_cooldown_until: Optional[datetime] = None
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
@@ -546,7 +552,13 @@ def supported_language_codes() -> set[str]:
 
 
 async def llm_tutor_response(user_doc: Dict, message: str, language: str) -> Optional[str]:
+    global llm_failure_count, llm_cooldown_until
+
     if not (EMERGENT_LLM_KEY and LlmChat and UserMessage):
+        return None
+
+    now = datetime.now(timezone.utc)
+    if llm_cooldown_until and now < llm_cooldown_until:
         return None
 
     history = (
@@ -578,11 +590,20 @@ async def llm_tutor_response(user_doc: Dict, message: str, language: str) -> Opt
             session_id=f"mamai-{user_doc['id']}",
             system_message=system_message,
         ).with_model(MAMAAI_PROVIDER, MAMAAI_MODEL)
-        response_text = await chat.send_message(UserMessage(text=prompt_text))
+        response_text = await asyncio.wait_for(
+            chat.send_message(UserMessage(text=prompt_text)),
+            timeout=MAMAAI_TIMEOUT_SECONDS,
+        )
         if not response_text:
+            llm_failure_count += 1
             return None
+        llm_failure_count = 0
+        llm_cooldown_until = None
         return str(response_text).strip()
     except Exception:
+        llm_failure_count += 1
+        if llm_failure_count >= MAMAAI_FAILURE_THRESHOLD:
+            llm_cooldown_until = datetime.now(timezone.utc) + timedelta(seconds=MAMAAI_COOLDOWN_SECONDS)
         return None
 
 
