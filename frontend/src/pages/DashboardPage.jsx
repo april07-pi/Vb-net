@@ -61,7 +61,7 @@ export const DashboardPage = ({ user, setUser, onLogout, onLanguageChange }) => 
           <CardContent className="space-y-1 p-4">
             <p className="text-xs uppercase text-muted-foreground">{t(lang, "dashboard.xp")}</p>
             <p className="text-2xl font-bold text-primary" data-testid="dashboard-xp-value">
-              {dashboard?.xp || 0}
+              {dashboard ? dashboard.xp : "..."}
             </p>
           </CardContent>
         </Card>
@@ -69,7 +69,7 @@ export const DashboardPage = ({ user, setUser, onLogout, onLanguageChange }) => 
           <CardContent className="space-y-1 p-4">
             <p className="text-xs uppercase text-muted-foreground">{t(lang, "dashboard.level")}</p>
             <p className="text-lg font-bold text-secondary" data-testid="dashboard-level-value">
-              {dashboard?.level || "Beginner"}
+              {dashboard ? dashboard.level : "..."}
             </p>
           </CardContent>
         </Card>
@@ -78,7 +78,7 @@ export const DashboardPage = ({ user, setUser, onLogout, onLanguageChange }) => 
             <p className="text-xs uppercase text-muted-foreground">{t(lang, "dashboard.streak")}</p>
             <p className="flex items-center gap-1 text-lg font-bold" data-testid="dashboard-streak-value">
               <Flame className="h-4 w-4 text-orange-500" />
-              {dashboard?.streak || 0} {t(lang, "dashboard.days")}
+              {dashboard ? dashboard.streak : "..."} {t(lang, "dashboard.days")}
             </p>
           </CardContent>
         </Card>
@@ -87,7 +87,7 @@ export const DashboardPage = ({ user, setUser, onLogout, onLanguageChange }) => 
             <p className="text-xs uppercase text-muted-foreground">{t(lang, "dashboard.progress")}</p>
             <Progress value={dashboard?.progress_percent || 0} className="h-3" data-testid="dashboard-progress-bar" />
             <p className="text-sm font-semibold" data-testid="dashboard-progress-value">
-              {dashboard?.progress_percent || 0}%
+              {dashboard ? `${dashboard.progress_percent}%` : "..."}
             </p>
           </CardContent>
         </Card>
@@ -115,9 +115,13 @@ export const DashboardPage = ({ user, setUser, onLogout, onLanguageChange }) => 
         <CardContent className="space-y-2 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-secondary">{t(lang, "dashboard.weeklyTitle")}</p>
           <p className="text-sm font-semibold">{t(lang, "dashboard.weeklyText")}</p>
-          <Progress value={Math.min(100, Math.round(((dashboard?.xp || 0) / 120) * 100))} className="h-3" data-testid="dashboard-weekly-challenge-progress" />
+          <Progress
+            value={dashboard ? Math.min(100, Math.round((dashboard.xp / 120) * 100)) : 0}
+            className="h-3"
+            data-testid="dashboard-weekly-challenge-progress"
+          />
           <p className="text-xs text-muted-foreground" data-testid="dashboard-weekly-challenge-value">
-            {t(lang, "dashboard.weeklyProgress", { xp: dashboard?.xp || 0 })}
+            {dashboard ? t(lang, "dashboard.weeklyProgress", { xp: dashboard.xp }) : "..."}
           </p>
         </CardContent>
       </Card>

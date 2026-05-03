@@ -58,7 +58,26 @@ export const AuthPage = ({ onAuthSuccess }) => {
             password: form.password,
           };
 
-      const response = await api.post(endpoint, payload);
+      let response = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          response = await api.post(endpoint, payload);
+          break;
+        } catch (requestError) {
+          const transient = !requestError.response
+            || requestError.code === "ERR_NETWORK"
+            || String(requestError.message || "").toLowerCase().includes("aborted");
+          if (!transient || attempt === 1) {
+            throw requestError;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+      }
+
+      if (!response) {
+        throw new Error("Unable to authenticate. Please try again.");
+      }
+
       onAuthSuccess(response.data);
       toast.success(response.data.message);
       navigate("/dashboard");
