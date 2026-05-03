@@ -45,6 +45,8 @@ TRANSLATION_BATCH_LIMIT = 3
 llm_failure_count = 0
 llm_cooldown_until: Optional[datetime] = None
 translation_semaphore = asyncio.Semaphore(TRANSLATION_BATCH_LIMIT)
+ui_pack_translation_in_progress: set[str] = set()
+lesson_translation_prewarm_running = False
 
 COMMUNITY_REPORT_THRESHOLD = 3
 COMMUNITY_BLOCKED_TERMS = {
@@ -522,6 +524,7 @@ class UiPackRequest(BaseModel):
 class UiPackResponse(BaseModel):
     language: str
     values: Dict[str, str]
+    ready: bool = True
 
 
 class ModerationTrendPoint(BaseModel):
@@ -781,7 +784,13 @@ def normalize_language_code(language: Optional[str]) -> str:
     return candidate if candidate in supported_language_codes() else "en"
 
 
-async def llm_translate_fields(cache_key: str, payload: Dict[str, str], language: str, context: str) -> Dict[str, str]:
+async def llm_translate_fields(
+    cache_key: str,
+    payload: Dict[str, str],
+    language: str,
+    context: str,
+    allow_live_translation: bool = False,
+) -> Dict[str, str]:
     language_code = normalize_language_code(language)
     if language_code == "en":
         return payload
@@ -798,6 +807,9 @@ async def llm_translate_fields(cache_key: str, payload: Dict[str, str], language
     if cached and isinstance(cached.get("translated"), dict):
         translated = cached["translated"]
         return {key: str(translated.get(key, value)) for key, value in payload.items()}
+
+    if not allow_live_translation:
+        return payload
 
     if not (EMERGENT_LLM_KEY and LlmChat and UserMessage):
         return payload
@@ -879,6 +891,7 @@ async def localize_lesson(course_id: str, lesson: Dict, language: str) -> Dict:
         payload=payload,
         language=language,
         context=f"Coding lesson in course {course_id}",
+        allow_live_translation=False,
     )
 
     localized_steps = [translated_fields.get(f"step_{index + 1}", step) for index, step in enumerate(steps)]
@@ -902,7 +915,7 @@ async def localize_lesson(course_id: str, lesson: Dict, language: str) -> Dict:
     return localized
 
 
-async def localize_course(course: Dict, language: str) -> Dict:
+async def localize_course(course: Dict, language: str, allow_live_translation: bool = False) -> Dict:
     course_translated = await llm_translate_fields(
         cache_key=f"course:{course.get('id', 'unknown')}",
         payload={
@@ -911,11 +924,17 @@ async def localize_course(course: Dict, language: str) -> Dict:
         },
         language=language,
         context="Course title and summary",
+        allow_live_translation=allow_live_translation,
     )
 
     lessons = course.get("lessons", [])
     localized_lessons = await asyncio.gather(
-        *[localize_lesson(course.get("id", "course"), lesson, language) for lesson in lessons]
+        *[
+            localize_lesson(course.get("id", "course"), lesson, language)
+            if not allow_live_translation
+            else localize_lesson_live(course.get("id", "course"), lesson, language)
+            for lesson in lessons
+        ]
     )
     return {
         **course,
@@ -948,6 +967,56 @@ def evaluate_post_risk(title: str, content: str) -> Dict:
 
 def can_moderate(current_user: Dict) -> bool:
     return int(current_user.get("xp", 0)) >= 250
+
+
+async def localize_lesson_live(course_id: str, lesson: Dict, language: str) -> Dict:
+    steps = lesson.get("steps", [])
+    quiz_options = lesson.get("quiz_options", [])
+    quiz_answer = lesson.get("quiz_answer", "")
+    answer_index = quiz_options.index(quiz_answer) if quiz_answer in quiz_options else -1
+
+    payload = {
+        "title": lesson.get("title", ""),
+        "explanation": lesson.get("explanation", ""),
+        "exercise_prompt": lesson.get("exercise_prompt", ""),
+        "worksheet_text": lesson.get("worksheet_text", ""),
+        "quiz_question": lesson.get("quiz_question", ""),
+        "quiz_answer": quiz_answer,
+        "video_title": lesson.get("video_title", ""),
+    }
+
+    for index, step in enumerate(steps):
+        payload[f"step_{index + 1}"] = step
+
+    for index, option in enumerate(quiz_options):
+        payload[f"quiz_option_{index + 1}"] = option
+
+    translated_fields = await llm_translate_fields(
+        cache_key=f"lesson:{course_id}:{lesson.get('id', 'unknown')}",
+        payload=payload,
+        language=language,
+        context=f"Coding lesson in course {course_id}",
+        allow_live_translation=True,
+    )
+
+    localized_steps = [translated_fields.get(f"step_{index + 1}", step) for index, step in enumerate(steps)]
+    localized_options = [translated_fields.get(f"quiz_option_{index + 1}", option) for index, option in enumerate(quiz_options)]
+    localized_answer = translated_fields.get("quiz_answer", quiz_answer)
+    if 0 <= answer_index < len(localized_options):
+        localized_answer = localized_options[answer_index]
+
+    return {
+        **lesson,
+        "title": translated_fields["title"],
+        "explanation": translated_fields["explanation"],
+        "exercise_prompt": translated_fields["exercise_prompt"],
+        "worksheet_text": translated_fields.get("worksheet_text", lesson.get("worksheet_text", "")),
+        "quiz_question": translated_fields.get("quiz_question", lesson.get("quiz_question", "")),
+        "video_title": translated_fields.get("video_title", lesson.get("video_title", "")),
+        "steps": localized_steps,
+        "quiz_options": localized_options,
+        "quiz_answer": localized_answer,
+    }
 
 
 def iso_day(value: str) -> str:
@@ -1048,6 +1117,19 @@ async def build_moderation_analytics() -> ModerationAnalyticsResponse:
         daily_trend=daily_trend,
         reporter_activity=reporter_activity,
     )
+
+
+async def run_lesson_translation_prewarm(languages_to_process: List[str]) -> None:
+    global lesson_translation_prewarm_running
+    try:
+        courses = await db.courses.find({}, {"_id": 0}).to_list(50)
+        for lang in languages_to_process:
+            if lang == "en":
+                continue
+            for course in courses:
+                await localize_course(course, lang, allow_live_translation=True)
+    finally:
+        lesson_translation_prewarm_running = False
 
 
 def evaluate_answer(answer: str, keywords: List[str]) -> bool:
@@ -1195,15 +1277,58 @@ async def get_ui_pack(payload: UiPackRequest) -> UiPackResponse:
     language = normalize_language_code(payload.language)
     values = payload.keys or {}
     if language == "en" or not values:
-        return UiPackResponse(language=language, values=values)
+        return UiPackResponse(language=language, values=values, ready=True)
 
-    translated = await llm_translate_fields(
-        cache_key="ui-pack-core",
-        payload=values,
-        language=language,
-        context="Mobile app UI microcopy",
+    signature = json.dumps(values, ensure_ascii=False, sort_keys=True)
+    cached = await db.ui_translation_packs.find_one(
+        {
+            "language": language,
+            "signature": signature,
+        },
+        {"_id": 0, "values": 1},
     )
-    return UiPackResponse(language=language, values=translated)
+    if cached and isinstance(cached.get("values"), dict):
+        return UiPackResponse(language=language, values=cached["values"], ready=True)
+
+    async def translate_ui_pack_background() -> None:
+        try:
+            keys_list = list(values.keys())
+            chunk_size = 30
+            merged: Dict[str, str] = {}
+            for idx in range(0, len(keys_list), chunk_size):
+                chunk_keys = keys_list[idx : idx + chunk_size]
+                chunk_payload = {key: values[key] for key in chunk_keys}
+                translated_chunk = await llm_translate_fields(
+                    cache_key=f"ui-pack:{idx // chunk_size}",
+                    payload=chunk_payload,
+                    language=language,
+                    context="Mobile app UI microcopy",
+                    allow_live_translation=True,
+                )
+                merged.update(translated_chunk)
+
+            if merged:
+                await db.ui_translation_packs.update_one(
+                    {
+                        "language": language,
+                        "signature": signature,
+                    },
+                    {
+                        "$set": {
+                            "values": merged,
+                            "updated_at": utc_iso_now(),
+                        }
+                    },
+                    upsert=True,
+                )
+        finally:
+            ui_pack_translation_in_progress.discard(language)
+
+    if language not in ui_pack_translation_in_progress:
+        ui_pack_translation_in_progress.add(language)
+        asyncio.create_task(translate_ui_pack_background())
+
+    return UiPackResponse(language=language, values=values, ready=False)
 
 
 @api_router.get("/playground/languages", response_model=List[ProgrammingLanguageOption])
@@ -1364,6 +1489,8 @@ async def prewarm_translations(
     language: str = Query(default="all", max_length=10),
     current_user: Dict = Depends(get_user_or_401),
 ) -> TranslationPrewarmResponse:
+    global lesson_translation_prewarm_running
+
     if int(current_user.get("xp", 0)) < 50:
         raise HTTPException(status_code=403, detail="Earn at least 50 XP to trigger prewarm")
 
@@ -1373,20 +1500,22 @@ async def prewarm_translations(
     else:
         languages_to_process = [normalize_language_code(language)]
 
-    courses = await db.courses.find({}, {"_id": 0}).to_list(50)
-    translated_items = 0
-    for lang in languages_to_process:
-        if lang == "en":
-            continue
-        for course in courses:
-            localized = await localize_course(course, lang)
-            translated_items += 1 + len(localized.get("lessons", []))
+    if lesson_translation_prewarm_running:
+        target = "all-11" if language == "all" else normalize_language_code(language)
+        return TranslationPrewarmResponse(
+            language=target,
+            translated_items=0,
+            message="Translation prewarm is already running in background",
+        )
+
+    lesson_translation_prewarm_running = True
+    asyncio.create_task(run_lesson_translation_prewarm(languages_to_process))
 
     target = "all-11" if language == "all" else normalize_language_code(language)
     return TranslationPrewarmResponse(
         language=target,
-        translated_items=translated_items,
-        message="Translation cache prewarm complete",
+        translated_items=0,
+        message="Translation cache prewarm started in background",
     )
 
 

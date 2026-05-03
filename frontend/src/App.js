@@ -47,6 +47,17 @@ function App() {
   }, [user, i18nTick]);
 
   useEffect(() => {
+    const activeLanguage = user?.language || localStorage.getItem("kodemamas_language") || "en";
+    if (activeLanguage === "en") return undefined;
+
+    const retryTimer = window.setInterval(() => {
+      hydrateLanguagePack(activeLanguage);
+    }, 20000);
+
+    return () => window.clearInterval(retryTimer);
+  }, [user]);
+
+  useEffect(() => {
     const handler = () => setI18nTick((prev) => prev + 1);
     window.addEventListener("kodemamas-i18n-updated", handler);
     return () => window.removeEventListener("kodemamas-i18n-updated", handler);

@@ -6,7 +6,7 @@ import { MobileShell } from "@/components/layout/MobileShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import api from "@/lib/api";
-import { LANGUAGES, hydrateLanguagePack, labelForLanguage } from "@/lib/i18n";
+import { EN_UI_KEYS, LANGUAGES, hydrateLanguagePack, labelForLanguage } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
 
 export const ProfilePage = ({ user, setUser, onLogout, onLanguageChange }) => {
@@ -66,7 +66,22 @@ export const ProfilePage = ({ user, setUser, onLogout, onLanguageChange }) => {
     }
     setPrewarmingLanguages(true);
     try {
-      await api.post("/translations/prewarm?language=all");
+      await Promise.all(
+        LANGUAGES.map((languageItem) =>
+          api
+            .post(
+              "/i18n/ui-pack",
+              {
+                language: languageItem.code,
+                keys: EN_UI_KEYS,
+              },
+              { timeout: 120000 },
+            )
+            .catch(() => null),
+        ),
+      );
+
+      await api.post("/translations/prewarm?language=all", null, { timeout: 120000 });
       await Promise.all(LANGUAGES.map((item) => hydrateLanguagePack(item.code)));
       toast.success(t(lang, "profile.prewarmDone"));
     } catch (error) {

@@ -236,6 +236,8 @@ const EN = {
   "moderation.reportsLabel": "reports",
 };
 
+export const EN_UI_KEYS = EN;
+
 const LOCALIZED = {
   zu: {
     "landing.startLearning": "Qala Ukufunda",
@@ -366,6 +368,12 @@ export const hydrateLanguagePack = async (lang) => {
     if (!response.ok) return;
     const payload = await response.json();
     const pack = payload?.values || {};
+    const isReady = Boolean(payload?.ready);
+
+    if (!isReady) {
+      return;
+    }
+
     runtimePacks[code] = pack;
     localStorage.setItem(`${RUNTIME_PACK_PREFIX}${code}`, JSON.stringify(pack));
     window.dispatchEvent(new CustomEvent("kodemamas-i18n-updated", { detail: { language: code } }));
