@@ -71,6 +71,15 @@ Required modules:
 - Added profile achievement certificate endpoint and frontend download action.
 - Completed full backend/frontend regression and bug-fix cycle; intermittent tutor 502 issue mitigated.
 
+### 2026-05-03 (Google-grade i18n + moderation + sandbox hardening)
+- Implemented **full lesson-body translation pipeline** for all 11 SA languages using LLM-backed translation + MongoDB cache (`content_translations`) with safe fallback to source text.
+- Added localization support to `/api/courses`, `/api/courses/{id}`, `/api/lessons/{course}/{lesson}`, and offline download packs with language-aware payloads.
+- Added translation cache prewarm endpoint `/api/translations/prewarm?language=...` and profile UI trigger to optimize all language packs.
+- Upgraded community moderation with safety filtering, report workflow, auto-hide threshold, moderator queue endpoint, and moderator actions (restore/hide/remove).
+- Hardened playground security: fixed JS sandbox runtime, moved safe JS execution to isolated worker iframe, blocked dangerous API patterns, and sanitized HTML previews.
+- Added language-aware offline pack keys per course+language for better multilingual offline behavior.
+- Added test credentials memo file and passed review test suite (`/app/test_reports/iteration_6.json`, backend/frontend 100%).
+
 ## Prioritized Backlog
 ### P0 (Critical)
 - Replace static JWT secret in env with rotated secure secret management policy.
@@ -93,6 +102,6 @@ Required modules:
 
 ## Next Tasks List
 1. Add auth rate limiting and account lockout policy for repeated failed logins.
-2. Expand all static UI text + lesson body content into fully localized 11-language packs.
-3. Add moderation/reporting tools for community discussions.
-4. Upgrade playground with secure live JavaScript sandbox + richer VB guided validator.
+2. Expand **all remaining UI labels/messages** to full 11-language parity (currently core paths done, some secondary labels still English fallback).
+3. Add moderation analytics dashboard (flags, review trends, abuse hotspots).
+4. Upgrade Visual Basic playground from guided simulation to richer rule-based validator with multi-step hints.
