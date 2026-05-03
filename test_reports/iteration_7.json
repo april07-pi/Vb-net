@@ -1,0 +1,55 @@
+{
+  "summary": "Executed backend+frontend regression against public URL for i18n/lessons/moderation/playground/regression scope. Testing was blocked by external API availability issues: public /api endpoints consistently returned 502 or aborted, causing >50% backend failures and auth/integration frontend failures.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "/api/*",
+        "issue": "Public API ingress returned HTTP 502 ('The preview environment is not responding. It may be starting up.') during pytest and manual curl checks.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Auth signup/login and downstream protected flows",
+        "issue": "Requests to /api/languages and /api/auth/signup fail/abort from browser; signup stays in loading state then shows generic auth error after long wait.",
+        "affected_selectors": [
+          "[data-testid='auth-submit-button']",
+          "[data-testid='auth-error-message']"
+        ]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration7_multilingual_moderation_playground.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Stabilize public preview ingress/backend availability first (502 on /api root and /api/languages).",
+    "After environment stabilizes, rerun full backend scope for i18n pack, 11-language lessons, prewarm, moderation analytics/queue, and community moderation regression.",
+    "Retest frontend protected routes (dashboard/courses/community/profile/moderation/playground/tutor/offline) after auth API connectivity is restored."
+  ],
+  "critical_code_review_comments": [
+    "`/app/backend/server.py` is very large (>1700 lines); split into routers/services/schemas to reduce regression risk and improve testability.",
+    "In `/app/frontend/src/lib/i18n.js`, `t()` resolves static LOCALIZED entries before runtime pack values; runtime hydration cannot override those existing keys.",
+    "MOCKED: Visual Basic execution remains validator-guidance mode (not native VB runtime).",
+    "MOCKED: Tutor fallback mode remains rule-based when LLM is unavailable."
+  ],
+  "updated_files": [
+    "/app/test_reports/iteration_7.json"
+  ],
+  "success_rate": {
+    "backend": "0%",
+    "frontend": "35%"
+  },
+  "test_credentials": "Read /app/memory/test_credentials.md. It states no third-party credentials are required for automated regression tests.",
+  "seed_data_creation": "None created in this iteration due public API unavailability.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Pytest run (6 tests) failed entirely with 502 responses from public endpoint. Manual curl to /api/ and /api/languages also returned 502. Browser console captured request failures to /api/languages and /api/auth/signup (net::ERR_ABORTED). Landing page UI loads, but auth integration is blocked until API availability is fixed.",
+  "rca of the issue": "Reproduction: run pytest /app/backend/tests/test_iteration7_multilingual_moderation_playground.py or curl public /api/languages. Observed persistent 502 from preview ingress and aborted browser API calls. Likely infra/ingress availability issue rather than endpoint business logic regression. Mitigation: restore stable public API routing first, then rerun scope tests to validate feature correctness."
+}

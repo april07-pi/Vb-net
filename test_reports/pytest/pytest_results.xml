@@ -1,16 +1,25 @@
-<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="4" skipped="0" tests="6" time="286.417" timestamp="2026-05-03T10:47:08.144539+00:00" hostname="agent-env-c5e8a138-43b1-403f-9316-4a31ff056e29"><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_i18n_ui_pack_returns_key_value_map" time="0.305" /><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_lesson_payload_contains_detailed_fields" time="0.119" /><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_courses_and_lessons_localize_for_all_11_languages" time="60.348"><failure message="assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_iteration7_multilingual_moderation_playground.py:134: in test_courses_and_lessons_localize_for_all_11_languages
-    assert localized_courses_response.status_code == 200
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="6" skipped="0" tests="6" time="361.292" timestamp="2026-05-03T11:07:44.225173+00:00" hostname="agent-env-c5e8a138-43b1-403f-9316-4a31ff056e29"><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_i18n_ui_pack_returns_key_value_map" time="60.160"><failure message="assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_iteration7_multilingual_moderation_playground.py:88: in test_i18n_ui_pack_returns_key_value_map
+    assert response.status_code == 200
 E   assert 502 == 200
-E    +  where 502 = &lt;Response [502]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_translation_prewarm_authorization_and_success" time="104.991"><failure message="assert 502 == 403&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_iteration7_multilingual_moderation_playground.py:159: in test_translation_prewarm_authorization_and_success
-    assert low_response.status_code == 403
-E   assert 502 == 403
-E    +  where 502 = &lt;Response [502]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_moderation_analytics_and_queue_authorization_and_data" time="60.142"><failure message="assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_iteration7_multilingual_moderation_playground.py:179: in test_moderation_analytics_and_queue_authorization_and_data
+E    +  where 502 = &lt;Response [502]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_lesson_payload_contains_detailed_fields" time="60.138"><failure message="assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_iteration7_multilingual_moderation_playground.py:98: in test_lesson_payload_contains_detailed_fields
+    assert courses_response.status_code == 200
+E   assert 502 == 200
+E    +  where 502 = &lt;Response [502]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_courses_and_lessons_localize_for_all_11_languages" time="60.144"><failure message="assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_iteration7_multilingual_moderation_playground.py:127: in test_courses_and_lessons_localize_for_all_11_languages
+    assert baseline.status_code == 200
+E   assert 502 == 200
+E    +  where 502 = &lt;Response [502]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_translation_prewarm_authorization_and_success" time="60.138"><failure message="assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_iteration7_multilingual_moderation_playground.py:153: in test_translation_prewarm_authorization_and_success
+    low_token, _ = _create_user(api_client, "en")
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/tests/test_iteration7_multilingual_moderation_playground.py:44: in _create_user
+    assert response.status_code == 200
+E   assert 502 == 200
+E    +  where 502 = &lt;Response [502]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_moderation_analytics_and_queue_authorization_and_data" time="60.135"><failure message="assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_iteration7_multilingual_moderation_playground.py:179: in test_moderation_analytics_and_queue_authorization_and_data
     owner_token, _ = _create_user(api_client)
                      ^^^^^^^^^^^^^^^^^^^^^^^^
 backend/tests/test_iteration7_multilingual_moderation_playground.py:44: in _create_user
     assert response.status_code == 200
 E   assert 502 == 200
-E    +  where 502 = &lt;Response [502]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_community_report_and_moderate_actions_regression" time="60.138"><failure message="assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_iteration7_multilingual_moderation_playground.py:233: in test_community_report_and_moderate_actions_regression
+E    +  where 502 = &lt;Response [502]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_iteration7_multilingual_moderation_playground" name="test_community_report_and_moderate_actions_regression" time="60.146"><failure message="assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_iteration7_multilingual_moderation_playground.py:233: in test_community_report_and_moderate_actions_regression
     owner_token, _ = _create_user(api_client)
                      ^^^^^^^^^^^^^^^^^^^^^^^^
 backend/tests/test_iteration7_multilingual_moderation_playground.py:44: in _create_user
