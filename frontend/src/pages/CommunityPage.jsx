@@ -22,6 +22,7 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
   const isModerator = (user?.xp || 0) >= 250;
 
   const categories = ["all", "general", "question", "project", "help"];
+  const categoryLabel = (value) => t(lang, `community.category.${value}`);
 
   const loadPosts = async (categoryValue = activeCategory, searchValue = search) => {
     try {
@@ -113,7 +114,7 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
                 onClick={() => setModerationMode((prev) => !prev)}
                 data-testid="community-moderation-toggle"
               >
-                {moderationMode ? "Exit moderation queue" : "Open moderation queue"}
+                {moderationMode ? t(lang, "community.moderationOff") : t(lang, "community.moderationOn")}
               </Button>
             </div>
           ) : null}
@@ -132,7 +133,7 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
                 }}
                 data-testid={`community-filter-${categoryItem}`}
               >
-                {categoryItem}
+                {categoryLabel(categoryItem)}
               </button>
             ))}
           </div>
@@ -165,7 +166,7 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
             >
               {categories.filter((item) => item !== "all").map((item) => (
                 <option key={item} value={item}>
-                  {item}
+                  {categoryLabel(item)}
                 </option>
               ))}
             </select>
@@ -199,7 +200,7 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
             posts.map((post) => (
               <article key={post.id} className="rounded-xl bg-muted/45 p-3" data-testid={`community-post-item-${post.id}`}>
                 <span className="inline-flex rounded-full bg-accent/40 px-2 py-1 text-[11px] font-semibold" data-testid={`community-post-category-${post.id}`}>
-                  {post.category}
+                  {categoryLabel(post.category || "general")}
                 </span>
                 <h3 className="text-sm font-bold" data-testid={`community-post-title-${post.id}`}>
                   {post.title}
@@ -229,7 +230,7 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
                     onClick={() => reportPost(post.id)}
                     data-testid={`community-report-button-${post.id}`}
                   >
-                    {busyPostId === post.id ? t(lang, "community.reported") : t(lang, "community.report")}
+                    {busyPostId === post.id ? t(lang, "community.loadingAction") : t(lang, "community.report")}
                   </Button>
 
                   {isModerator ? (

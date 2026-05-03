@@ -126,6 +126,23 @@ const buildSafeJavaScriptSandbox = (code, timeoutText, resultText) => {
 `;
 };
 
+const analyzeVisualBasicCode = (code) => {
+  const checks = {
+    hasDim: /\bDim\s+[A-Za-z_][A-Za-z0-9_]*\s+As\s+[A-Za-z]+/i.test(code),
+    hasAssignment: /\b[A-Za-z_][A-Za-z0-9_]*\s*=\s*.+/i.test(code),
+    hasMsgBox: /\bMsgBox\s*\(/i.test(code),
+    hasCondition: /\bIf\b[\s\S]*\bThen\b[\s\S]*(\bEnd\s+If\b)?/i.test(code),
+    hasMath: /[+\-*/]/.test(code),
+  };
+
+  const score = Object.values(checks).reduce((sum, pass) => sum + (pass ? 20 : 0), 0);
+  let level = "Starter";
+  if (score >= 80) level = "Strong";
+  else if (score >= 60) level = "Developing";
+
+  return { checks, score, level };
+};
+
 export const PlaygroundPage = ({ user, onLogout, onLanguageChange }) => {
   const [languageOptions, setLanguageOptions] = useState([
     { id: "html", label: "HTML" },
@@ -195,11 +212,36 @@ export const PlaygroundPage = ({ user, onLogout, onLanguageChange }) => {
       return;
     }
 
-    if (code.toLowerCase().includes("msgbox") && code.toLowerCase().includes("dim")) {
-      setOutput(t(lang, "playground.vbGood"));
+    const result = analyzeVisualBasicCode(code);
+    const hints = [];
+    if (!result.checks.hasDim) hints.push(t(lang, "playground.vbNeedDim"));
+    if (!result.checks.hasAssignment) hints.push(t(lang, "playground.vbNeedAssign"));
+    if (!result.checks.hasMsgBox) hints.push(t(lang, "playground.vbNeedOutput"));
+    if (!result.checks.hasCondition) hints.push(t(lang, "playground.vbNeedCondition"));
+    if (!result.checks.hasMath) hints.push(t(lang, "playground.vbNeedMath"));
+
+    const checklist = [
+      `${result.checks.hasDim ? "✅" : "❌"} ${t(lang, "playground.vbCheckDim")}`,
+      `${result.checks.hasAssignment ? "✅" : "❌"} ${t(lang, "playground.vbCheckAssign")}`,
+      `${result.checks.hasMsgBox ? "✅" : "❌"} ${t(lang, "playground.vbCheckOutput")}`,
+      `${result.checks.hasCondition ? "✅" : "❌"} ${t(lang, "playground.vbCheckCondition")}`,
+      `${result.checks.hasMath ? "✅" : "❌"} ${t(lang, "playground.vbCheckMath")}`,
+    ];
+
+    const outputLines = [
+      t(lang, "playground.vbScore", { score: result.score }),
+      t(lang, "playground.vbLevel", { level: result.level }),
+      t(lang, "playground.vbChecklist"),
+      ...checklist,
+    ];
+
+    if (hints.length) {
+      outputLines.push(t(lang, "playground.vbHint", { hint: hints[0] }));
     } else {
-      setOutput(t(lang, "playground.vbTip"));
+      outputLines.push(t(lang, "playground.vbGood"));
     }
+
+    setOutput(outputLines.join("\n"));
     setSandboxDoc("");
     setSandboxPermissions("");
     setOutputMode("text");

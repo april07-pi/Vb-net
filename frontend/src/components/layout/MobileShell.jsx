@@ -1,7 +1,7 @@
-import { House, BookOpen, Bot, Users, User, LogOut, WifiOff, Code } from "lucide-react";
+import { House, BookOpen, Bot, Users, User, LogOut, WifiOff, Code, ShieldCheck } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { LANGUAGES, labelForLanguage } from "@/lib/i18n";
+import { LANGUAGES, hydrateLanguagePack, labelForLanguage } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
 import { toast } from "sonner";
 
@@ -13,15 +13,16 @@ const quickLinks = [
   { to: "/community", labelKey: "shell.community", icon: Users },
   { to: "/offline", labelKey: "shell.offline", icon: WifiOff },
   { to: "/profile", labelKey: "shell.profile", icon: User },
+  { to: "/moderation", labelKey: "shell.moderation", icon: ShieldCheck, moderatorOnly: true },
 ];
 
-const bottomLinks = quickLinks.filter((item) =>
-  ["/dashboard", "/courses", "/tutor", "/community", "/profile"].includes(item.to),
-);
+const bottomLinks = quickLinks.filter((item) => ["/dashboard", "/courses", "/tutor", "/community", "/profile"].includes(item.to));
 
 export const MobileShell = ({ title, subtitle, user, onLogout, onLanguageChange, children }) => {
   const location = useLocation();
   const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
+  const isModerator = (user?.xp || 0) >= 250;
+  const visibleQuickLinks = quickLinks.filter((item) => !item.moderatorOnly || isModerator);
 
   const handleLanguageChange = async (event) => {
     const selected = event.target.value;
@@ -31,8 +32,9 @@ export const MobileShell = ({ title, subtitle, user, onLogout, onLanguageChange,
       } else {
         localStorage.setItem("kodemamas_language", selected);
       }
+      hydrateLanguagePack(selected);
     } catch {
-      toast.error("Unable to switch language right now.");
+      toast.error(t(lang, "shell.languageChangeError"));
     }
   };
 
@@ -87,7 +89,7 @@ export const MobileShell = ({ title, subtitle, user, onLogout, onLanguageChange,
             </div>
           </div>
           <nav className="mt-4 flex flex-wrap gap-2" data-testid="quick-links-nav">
-            {quickLinks.map((item) => {
+            {visibleQuickLinks.map((item) => {
               const Icon = item.icon;
               const active = location.pathname.startsWith(item.to);
               const label = t(lang, item.labelKey);

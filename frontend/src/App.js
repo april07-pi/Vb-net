@@ -4,7 +4,7 @@ import { Toaster, toast } from "sonner";
 import "@/App.css";
 import api, { applyAuthToken } from "@/lib/api";
 import { clearOfflineQueue, getOfflineQueue } from "@/lib/offline";
-import { t } from "@/lib/i18n";
+import { hydrateLanguagePack, t } from "@/lib/i18n";
 import { AuthPage } from "@/pages/AuthPage";
 import { CommunityPage } from "@/pages/CommunityPage";
 import { CoursesPage } from "@/pages/CoursesPage";
@@ -15,6 +15,7 @@ import { OfflinePage } from "@/pages/OfflinePage";
 import { PlaygroundPage } from "@/pages/PlaygroundPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { TutorPage } from "@/pages/TutorPage";
+import { ModerationDashboardPage } from "@/pages/ModerationDashboardPage";
 
 const TOKEN_KEY = "kodemamas_token";
 const USER_KEY = "kodemamas_user";
@@ -28,6 +29,7 @@ const ProtectedRoute = ({ isAuthenticated, children }) => {
 
 function App() {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || "");
+  const [i18nTick, setI18nTick] = useState(0);
   const [user, setUser] = useState(() => {
     const raw = localStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
@@ -38,6 +40,17 @@ function App() {
   useEffect(() => {
     applyAuthToken(token);
   }, [token, user]);
+
+  useEffect(() => {
+    const activeLanguage = user?.language || localStorage.getItem("kodemamas_language") || "en";
+    hydrateLanguagePack(activeLanguage);
+  }, [user, i18nTick]);
+
+  useEffect(() => {
+    const handler = () => setI18nTick((prev) => prev + 1);
+    window.addEventListener("kodemamas-i18n-updated", handler);
+    return () => window.removeEventListener("kodemamas-i18n-updated", handler);
+  }, []);
 
   const onAuthSuccess = useCallback((payload) => {
     localStorage.setItem(TOKEN_KEY, payload.token);
@@ -175,6 +188,14 @@ function App() {
             element={
               <ProtectedRoute isAuthenticated={isAuthenticated}>
                 <OfflinePage {...sharedProtectedProps} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/moderation"
+            element={
+              <ProtectedRoute isAuthenticated={isAuthenticated}>
+                <ModerationDashboardPage {...sharedProtectedProps} />
               </ProtectedRoute>
             }
           />

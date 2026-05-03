@@ -274,6 +274,65 @@ COURSES_TEMPLATE = [
 ]
 
 
+def default_video_for_lesson(lesson: Dict) -> str:
+    language = lesson.get("language", "concept")
+    if language == "html":
+        return "https://www.youtube.com/watch?v=UB1O30fR-EE"
+    if language == "css":
+        return "https://www.youtube.com/watch?v=yfoY53QXEnI"
+    if language == "javascript":
+        return "https://www.youtube.com/watch?v=hdI2bqOjy3c"
+    if language == "visual-basic":
+        return "https://www.youtube.com/watch?v=IQQ2L9cA4vA"
+    return "https://www.youtube.com/watch?v=pQN-pnXPaVg"
+
+
+def with_detailed_fields(courses: List[Dict]) -> List[Dict]:
+    enriched_courses = []
+    for course in courses:
+        enriched_lessons = []
+        for lesson in course.get("lessons", []):
+            keywords = lesson.get("solution_keywords", [])
+            first_keyword = keywords[0] if keywords else "the key concept"
+            worksheet = (
+                f"Lesson Worksheet: {lesson.get('title', 'Lesson')}\n"
+                "1) Write the main idea of this lesson in your own words.\n"
+                f"2) Practice using {first_keyword} in one example.\n"
+                "3) Write one real-life use case from your home, school, or business.\n"
+                "4) Share your answer in the KodeMamas community."
+            )
+            quiz_options = [
+                f"Use {first_keyword} to solve the task",
+                "Skip all steps and guess",
+                "Ignore errors and continue",
+                "Delete all code and restart randomly",
+            ]
+            detailed_lesson = {
+                **lesson,
+                "steps": lesson.get(
+                    "steps",
+                    [
+                        "Read the simple explanation carefully.",
+                        "Study the code example line by line.",
+                        "Try the exercise in your own words.",
+                        "Check your answer and improve it once.",
+                    ],
+                ),
+                "worksheet_text": lesson.get("worksheet_text", worksheet),
+                "quiz_question": lesson.get("quiz_question", f"What is the best next step after learning {lesson.get('title', 'this topic')}?"),
+                "quiz_options": lesson.get("quiz_options", quiz_options),
+                "quiz_answer": lesson.get("quiz_answer", quiz_options[0]),
+                "video_title": lesson.get("video_title", f"Detailed walk-through: {lesson.get('title', 'Lesson')}") ,
+                "video_placeholder_url": lesson.get("video_placeholder_url", default_video_for_lesson(lesson)),
+            }
+            enriched_lessons.append(detailed_lesson)
+        enriched_courses.append({**course, "lessons": enriched_lessons})
+    return enriched_courses
+
+
+COURSES_TEMPLATE = with_detailed_fields(COURSES_TEMPLATE)
+
+
 class LanguageOption(BaseModel):
     code: str
     label: str
@@ -344,6 +403,13 @@ class Lesson(BaseModel):
     exercise_prompt: str
     solution_keywords: List[str]
     language: str
+    steps: List[str] = Field(default_factory=list)
+    worksheet_text: str = ""
+    quiz_question: str = ""
+    quiz_options: List[str] = Field(default_factory=list)
+    quiz_answer: str = ""
+    video_title: str = ""
+    video_placeholder_url: str = ""
 
 
 class Course(BaseModel):
@@ -446,6 +512,46 @@ class TranslationPrewarmResponse(BaseModel):
     language: str
     translated_items: int
     message: str
+
+
+class UiPackRequest(BaseModel):
+    language: str
+    keys: Dict[str, str]
+
+
+class UiPackResponse(BaseModel):
+    language: str
+    values: Dict[str, str]
+
+
+class ModerationTrendPoint(BaseModel):
+    date: str
+    posts: int
+    reports: int
+    hidden: int
+
+
+class ReporterActivityItem(BaseModel):
+    user_id: str
+    user_name: str
+    reports_count: int
+
+
+class CategoryAnalyticsItem(BaseModel):
+    category: str
+    posts_count: int
+    reports_count: int
+
+
+class ModerationAnalyticsResponse(BaseModel):
+    total_posts: int
+    total_reports: int
+    hidden_posts: int
+    removed_posts: int
+    visible_posts: int
+    top_reported_categories: List[CategoryAnalyticsItem]
+    daily_trend: List[ModerationTrendPoint]
+    reporter_activity: List[ReporterActivityItem]
 
 
 class OfflinePackResponse(BaseModel):
@@ -747,21 +853,51 @@ async def llm_translate_fields(cache_key: str, payload: Dict[str, str], language
 
 
 async def localize_lesson(course_id: str, lesson: Dict, language: str) -> Dict:
+    steps = lesson.get("steps", [])
+    quiz_options = lesson.get("quiz_options", [])
+    quiz_answer = lesson.get("quiz_answer", "")
+    answer_index = quiz_options.index(quiz_answer) if quiz_answer in quiz_options else -1
+
+    payload = {
+        "title": lesson.get("title", ""),
+        "explanation": lesson.get("explanation", ""),
+        "exercise_prompt": lesson.get("exercise_prompt", ""),
+        "worksheet_text": lesson.get("worksheet_text", ""),
+        "quiz_question": lesson.get("quiz_question", ""),
+        "quiz_answer": quiz_answer,
+        "video_title": lesson.get("video_title", ""),
+    }
+
+    for index, step in enumerate(steps):
+        payload[f"step_{index + 1}"] = step
+
+    for index, option in enumerate(quiz_options):
+        payload[f"quiz_option_{index + 1}"] = option
+
     translated_fields = await llm_translate_fields(
         cache_key=f"lesson:{course_id}:{lesson.get('id', 'unknown')}",
-        payload={
-            "title": lesson.get("title", ""),
-            "explanation": lesson.get("explanation", ""),
-            "exercise_prompt": lesson.get("exercise_prompt", ""),
-        },
+        payload=payload,
         language=language,
         context=f"Coding lesson in course {course_id}",
     )
+
+    localized_steps = [translated_fields.get(f"step_{index + 1}", step) for index, step in enumerate(steps)]
+    localized_options = [translated_fields.get(f"quiz_option_{index + 1}", option) for index, option in enumerate(quiz_options)]
+    localized_answer = translated_fields.get("quiz_answer", quiz_answer)
+    if 0 <= answer_index < len(localized_options):
+        localized_answer = localized_options[answer_index]
+
     localized = {
         **lesson,
         "title": translated_fields["title"],
         "explanation": translated_fields["explanation"],
         "exercise_prompt": translated_fields["exercise_prompt"],
+        "worksheet_text": translated_fields.get("worksheet_text", lesson.get("worksheet_text", "")),
+        "quiz_question": translated_fields.get("quiz_question", lesson.get("quiz_question", "")),
+        "video_title": translated_fields.get("video_title", lesson.get("video_title", "")),
+        "steps": localized_steps,
+        "quiz_options": localized_options,
+        "quiz_answer": localized_answer,
     }
     return localized
 
@@ -812,6 +948,106 @@ def evaluate_post_risk(title: str, content: str) -> Dict:
 
 def can_moderate(current_user: Dict) -> bool:
     return int(current_user.get("xp", 0)) >= 250
+
+
+def iso_day(value: str) -> str:
+    try:
+        return datetime.fromisoformat(value).date().isoformat()
+    except Exception:
+        return datetime.now(timezone.utc).date().isoformat()
+
+
+async def build_moderation_analytics() -> ModerationAnalyticsResponse:
+    posts = await db.posts.find({}, {"_id": 0}).to_list(2000)
+    users = await db.users.find({}, {"_id": 0, "id": 1, "name": 1}).to_list(2000)
+    user_name_map = {user.get("id", ""): user.get("name", "Learner") for user in users}
+
+    total_posts = len(posts)
+    hidden_posts = sum(1 for post in posts if post.get("status") == "hidden")
+    removed_posts = sum(1 for post in posts if post.get("status") == "removed")
+    visible_posts = sum(1 for post in posts if post.get("status", "visible") == "visible")
+
+    total_reports = 0
+    category_stats: Dict[str, Dict[str, int]] = {}
+    reporter_counts: Dict[str, int] = {}
+    day_stats: Dict[str, Dict[str, int]] = {}
+
+    today = datetime.now(timezone.utc).date()
+    seven_days = [(today - timedelta(days=offset)).isoformat() for offset in range(6, -1, -1)]
+    for day in seven_days:
+        day_stats[day] = {"posts": 0, "reports": 0, "hidden": 0}
+
+    for post in posts:
+        category = post.get("category", "general")
+        category_stats.setdefault(category, {"posts": 0, "reports": 0})
+        category_stats[category]["posts"] += 1
+
+        created_day = iso_day(post.get("created_at", utc_iso_now()))
+        if created_day in day_stats:
+            day_stats[created_day]["posts"] += 1
+
+        if post.get("status") == "hidden" and created_day in day_stats:
+            day_stats[created_day]["hidden"] += 1
+
+        reports = post.get("reports", [])
+        total_reports += len(reports)
+        category_stats[category]["reports"] += len(reports)
+
+        for report in reports:
+            reporter_id = report.get("user_id", "")
+            if reporter_id:
+                reporter_counts[reporter_id] = reporter_counts.get(reporter_id, 0) + 1
+
+            report_day = iso_day(report.get("created_at", utc_iso_now()))
+            if report_day in day_stats:
+                day_stats[report_day]["reports"] += 1
+
+    top_categories = sorted(
+        [
+            CategoryAnalyticsItem(
+                category=category,
+                posts_count=data["posts"],
+                reports_count=data["reports"],
+            )
+            for category, data in category_stats.items()
+        ],
+        key=lambda item: (item.reports_count, item.posts_count),
+        reverse=True,
+    )[:6]
+
+    reporter_activity = sorted(
+        [
+            ReporterActivityItem(
+                user_id=user_id,
+                user_name=user_name_map.get(user_id, "Reporter"),
+                reports_count=count,
+            )
+            for user_id, count in reporter_counts.items()
+        ],
+        key=lambda item: item.reports_count,
+        reverse=True,
+    )[:15]
+
+    daily_trend = [
+        ModerationTrendPoint(
+            date=day,
+            posts=day_stats[day]["posts"],
+            reports=day_stats[day]["reports"],
+            hidden=day_stats[day]["hidden"],
+        )
+        for day in seven_days
+    ]
+
+    return ModerationAnalyticsResponse(
+        total_posts=total_posts,
+        total_reports=total_reports,
+        hidden_posts=hidden_posts,
+        removed_posts=removed_posts,
+        visible_posts=visible_posts,
+        top_reported_categories=top_categories,
+        daily_trend=daily_trend,
+        reporter_activity=reporter_activity,
+    )
 
 
 def evaluate_answer(answer: str, keywords: List[str]) -> bool:
@@ -933,9 +1169,15 @@ async def apply_lesson_completion(user_doc: Dict, payload: LessonCompletionReque
 
 @app.on_event("startup")
 async def seed_courses() -> None:
-    existing = await db.courses.count_documents({})
-    if existing == 0:
-        await db.courses.insert_many(COURSES_TEMPLATE)
+    template_ids = {course["id"] for course in COURSES_TEMPLATE}
+    for course in COURSES_TEMPLATE:
+        await db.courses.update_one(
+            {"id": course["id"]},
+            {"$set": course},
+            upsert=True,
+        )
+
+    await db.courses.delete_many({"id": {"$nin": list(template_ids)}})
 
 
 @api_router.get("/")
@@ -946,6 +1188,22 @@ async def root() -> Dict[str, str]:
 @api_router.get("/languages", response_model=List[LanguageOption])
 async def get_languages() -> List[LanguageOption]:
     return [LanguageOption(**item) for item in LANGUAGE_OPTIONS]
+
+
+@api_router.post("/i18n/ui-pack", response_model=UiPackResponse)
+async def get_ui_pack(payload: UiPackRequest) -> UiPackResponse:
+    language = normalize_language_code(payload.language)
+    values = payload.keys or {}
+    if language == "en" or not values:
+        return UiPackResponse(language=language, values=values)
+
+    translated = await llm_translate_fields(
+        cache_key="ui-pack-core",
+        payload=values,
+        language=language,
+        context="Mobile app UI microcopy",
+    )
+    return UiPackResponse(language=language, values=translated)
 
 
 @api_router.get("/playground/languages", response_model=List[ProgrammingLanguageOption])
@@ -1239,6 +1497,13 @@ async def get_moderation_posts(
             post["report_count"] = len(post.get("reports", []))
         normalized_posts.append(CommunityPost(**post))
     return normalized_posts
+
+
+@api_router.get("/community/moderation/analytics", response_model=ModerationAnalyticsResponse)
+async def get_moderation_analytics(current_user: Dict = Depends(get_user_or_401)) -> ModerationAnalyticsResponse:
+    if not can_moderate(current_user):
+        raise HTTPException(status_code=403, detail="You need at least 250 XP to view moderation analytics")
+    return await build_moderation_analytics()
 
 
 @api_router.post("/community/posts", response_model=CommunityPost)

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import api from "@/lib/api";
-import { LANGUAGES, t } from "@/lib/i18n";
+import { LANGUAGES, hydrateLanguagePack, t } from "@/lib/i18n";
 
 export const AuthPage = ({ onAuthSuccess }) => {
   const navigate = useNavigate();
@@ -34,7 +34,10 @@ export const AuthPage = ({ onAuthSuccess }) => {
 
   const updateField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
-    if (key === "language") localStorage.setItem("kodemamas_language", value);
+    if (key === "language") {
+      localStorage.setItem("kodemamas_language", value);
+      hydrateLanguagePack(value);
+    }
   };
 
   const submit = async (event) => {

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { LANGUAGES, getCopy, t } from "@/lib/i18n";
+import { LANGUAGES, getCopy, hydrateLanguagePack, t } from "@/lib/i18n";
 
 const heroImage =
   "https://images.unsplash.com/photo-1761370981036-a08246d32c7d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwxfHxBZnJpY2FuJTIwd29tYW4lMjB1c2luZyUyMHNtYXJ0cGhvbmUlMjBsZWFybmluZ3xlbnwwfHx8fDE3NzMzMzk1OTR8MA&ixlib=rb-4.1.0&q=85";
@@ -16,6 +16,7 @@ export const LandingPage = () => {
   const updateLanguage = (value) => {
     localStorage.setItem("kodemamas_language", value);
     setLanguage(value);
+    hydrateLanguagePack(value);
   };
 
   return (

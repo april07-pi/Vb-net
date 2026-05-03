@@ -20,8 +20,10 @@ const EN = {
   "shell.community": "Community",
   "shell.offline": "Offline",
   "shell.profile": "Profile",
+  "shell.moderation": "Moderation",
   "shell.logout": "Logout",
   "shell.switchLanguage": "Switch language",
+  "shell.languageChangeError": "Unable to switch language right now.",
   "landing.tagline": "Teaching Township Mothers and Girls to Code",
   "landing.mission": "Empowering women with practical digital skills and confidence.",
   "landing.chooseLanguage": "Choose your language",
@@ -89,6 +91,16 @@ const EN = {
   "lesson.feedbackContinue": "Great effort! Continue practicing.",
   "lesson.offlineNotAvailable": "Lesson not available offline yet. Download the course pack first.",
   "lesson.savedOffline": "Saved offline. It will sync when internet returns.",
+  "lesson.steps": "Step-by-step path",
+  "lesson.video": "Detailed lesson video",
+  "lesson.openVideo": "Open video lesson",
+  "lesson.worksheet": "Worksheet",
+  "lesson.downloadWorksheet": "Download worksheet",
+  "lesson.quiz": "Mini Quiz",
+  "lesson.quizPick": "Choose one option",
+  "lesson.quizSubmit": "Check quiz answer",
+  "lesson.quizCorrect": "Correct! Great job.",
+  "lesson.quizWrong": "Not yet. Try again with the best learning step.",
   "playground.title": "Coding Playground",
   "playground.subtitle": "Practice HTML, JavaScript, CSS & Visual Basic",
   "playground.try": "Try your code",
@@ -105,6 +117,20 @@ const EN = {
   "playground.sandboxTimeout": "Execution stopped for safety (time limit reached).",
   "playground.sandboxResult": "Safe run complete.",
   "playground.sandboxHtmlSafe": "HTML preview is sanitized for safety.",
+  "playground.vbScore": "Validator score: {{score}}/100",
+  "playground.vbLevel": "Validator level: {{level}}",
+  "playground.vbChecklist": "Visual Basic checklist",
+  "playground.vbHint": "Hint: {{hint}}",
+  "playground.vbNeedDim": "Add a proper variable declaration (Dim name As Type).",
+  "playground.vbNeedAssign": "Assign a value to your variable using =.",
+  "playground.vbNeedOutput": "Show output with MsgBox(...).",
+  "playground.vbNeedCondition": "Try adding an If ... Then ... End If block.",
+  "playground.vbNeedMath": "Try at least one arithmetic expression (+, -, *, /).",
+  "playground.vbCheckDim": "Dim variable declaration",
+  "playground.vbCheckAssign": "Value assignment",
+  "playground.vbCheckOutput": "MsgBox output",
+  "playground.vbCheckCondition": "If/Then condition",
+  "playground.vbCheckMath": "Arithmetic expression",
   "tutor.title": "MamaAI Tutor",
   "tutor.subtitle": "Friendly beginner coding assistant",
   "tutor.header": "Ask questions in simple words. I explain step by step.",
@@ -133,6 +159,11 @@ const EN = {
   "community.validation": "Please add a title and message.",
   "community.search": "Search posts",
   "community.searchButton": "Search",
+  "community.category.all": "all",
+  "community.category.general": "general",
+  "community.category.question": "question",
+  "community.category.project": "project",
+  "community.category.help": "help",
   "community.report": "Report",
   "community.reported": "Reported",
   "community.reportPrompt": "Why are you reporting this post?",
@@ -145,6 +176,9 @@ const EN = {
   "community.moderateRemove": "Remove",
   "community.moderationSuccess": "Moderation action applied.",
   "community.moderationFailure": "Moderation action failed.",
+  "community.moderationOn": "Open moderation queue",
+  "community.moderationOff": "Exit moderation queue",
+  "community.loadingAction": "Working...",
   "profile.title": "Profile",
   "profile.subtitle": "Track your achievements",
   "profile.language": "Language",
@@ -158,6 +192,12 @@ const EN = {
   "profile.prewarming": "Optimizing language packs...",
   "profile.prewarmDone": "Language packs are optimized for all 11 SA languages.",
   "profile.prewarmNeedXp": "Earn at least 50 XP to optimize all language packs.",
+  "profile.certLearner": "Learner",
+  "profile.certLevel": "Level",
+  "profile.certXp": "XP",
+  "profile.certCompletedLessons": "Completed Lessons",
+  "profile.certCompletedCourses": "Completed Courses",
+  "profile.certIssuedAt": "Issued At",
   "offline.title": "Offline Learning",
   "offline.subtitle": "Download and sync course progress",
   "offline.online": "You are online",
@@ -170,6 +210,30 @@ const EN = {
   "offline.downloaded": "Downloaded course packs",
   "offline.none": "No downloaded packs yet. Go to Courses and tap “Download Pack”.",
   "app.synced": "Synced {{count}} offline lessons.",
+  "metrics.xp": "XP",
+  "metrics.level": "Level",
+  "metrics.streak": "Streak",
+  "moderation.title": "Moderation Analytics",
+  "moderation.subtitle": "Trust & safety overview for community health",
+  "moderation.totalPosts": "Total posts",
+  "moderation.totalReports": "Total reports",
+  "moderation.hiddenPosts": "Hidden posts",
+  "moderation.removedPosts": "Removed posts",
+  "moderation.visiblePosts": "Visible posts",
+  "moderation.dailyTrend": "Daily moderation trend (7 days)",
+  "moderation.reporterActivity": "Reporter activity",
+  "moderation.topCategories": "Top reported categories",
+  "moderation.posts": "Posts",
+  "moderation.reports": "Reports",
+  "moderation.hidden": "Hidden",
+  "moderation.accessDenied": "You need at least 250 XP to view moderation analytics.",
+  "moderation.noData": "No moderation data yet.",
+  "moderation.refresh": "Refresh moderation analytics",
+  "moderation.refreshing": "Refreshing...",
+  "moderation.error": "Unable to load moderation analytics right now.",
+  "moderation.queueSnapshot": "Moderation queue snapshot",
+  "moderation.status": "Status",
+  "moderation.reportsLabel": "reports",
 };
 
 const LOCALIZED = {
@@ -264,9 +328,56 @@ const LOCALIZED = {
   },
 };
 
+const RUNTIME_PACK_PREFIX = "kodemamas_ui_pack_";
+const runtimePacks = {};
+
+const loadRuntimePack = (lang) => {
+  if (runtimePacks[lang]) return runtimePacks[lang];
+  try {
+    const raw = localStorage.getItem(`${RUNTIME_PACK_PREFIX}${lang}`);
+    runtimePacks[lang] = raw ? JSON.parse(raw) : {};
+  } catch {
+    runtimePacks[lang] = {};
+  }
+  return runtimePacks[lang];
+};
+
+export const hydrateLanguagePack = async (lang) => {
+  const code = lang || "en";
+  if (code === "en") return;
+
+  const cached = loadRuntimePack(code);
+  const existingKeys = Object.keys(cached || {});
+  if (existingKeys.length >= Math.floor(Object.keys(EN).length * 0.95)) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/i18n/ui-pack`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        language: code,
+        keys: EN,
+      }),
+    });
+    if (!response.ok) return;
+    const payload = await response.json();
+    const pack = payload?.values || {};
+    runtimePacks[code] = pack;
+    localStorage.setItem(`${RUNTIME_PACK_PREFIX}${code}`, JSON.stringify(pack));
+    window.dispatchEvent(new CustomEvent("kodemamas-i18n-updated", { detail: { language: code } }));
+  } catch {
+    // silent fallback to EN
+  }
+};
+
 export const t = (lang, key, vars = {}) => {
   const dictionary = LOCALIZED[lang] || {};
-  const template = dictionary[key] || EN[key] || key;
+  const runtime = lang ? loadRuntimePack(lang) : {};
+  const template = dictionary[key] || runtime[key] || EN[key] || key;
   return Object.entries(vars).reduce(
     (value, [name, replacement]) => value.replace(`{{${name}}}`, String(replacement)),
     template,

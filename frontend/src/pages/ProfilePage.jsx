@@ -6,7 +6,7 @@ import { MobileShell } from "@/components/layout/MobileShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import api from "@/lib/api";
-import { labelForLanguage } from "@/lib/i18n";
+import { LANGUAGES, hydrateLanguagePack, labelForLanguage } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
 
 export const ProfilePage = ({ user, setUser, onLogout, onLanguageChange }) => {
@@ -38,12 +38,12 @@ export const ProfilePage = ({ user, setUser, onLogout, onLanguageChange }) => {
       const certificate = response.data;
       const content = [
         certificate.title,
-        `Learner: ${certificate.learner_name}`,
-        `Level: ${certificate.level}`,
-        `XP: ${certificate.xp}`,
-        `Completed Lessons: ${certificate.completed_lessons}`,
-        `Completed Courses: ${certificate.completed_courses}`,
-        `Issued At: ${new Date(certificate.issued_at).toLocaleString()}`,
+        `${t(lang, "profile.certLearner")}: ${certificate.learner_name}`,
+        `${t(lang, "profile.certLevel")}: ${certificate.level}`,
+        `${t(lang, "profile.certXp")}: ${certificate.xp}`,
+        `${t(lang, "profile.certCompletedLessons")}: ${certificate.completed_lessons}`,
+        `${t(lang, "profile.certCompletedCourses")}: ${certificate.completed_courses}`,
+        `${t(lang, "profile.certIssuedAt")}: ${new Date(certificate.issued_at).toLocaleString()}`,
         certificate.message,
       ].join("\n");
 
@@ -67,6 +67,7 @@ export const ProfilePage = ({ user, setUser, onLogout, onLanguageChange }) => {
     setPrewarmingLanguages(true);
     try {
       await api.post("/translations/prewarm?language=all");
+      await Promise.all(LANGUAGES.map((item) => hydrateLanguagePack(item.code)));
       toast.success(t(lang, "profile.prewarmDone"));
     } catch (error) {
       toast.error(error.response?.data?.detail || "Failed to optimize language packs.");
@@ -90,19 +91,19 @@ export const ProfilePage = ({ user, setUser, onLogout, onLanguageChange }) => {
           </p>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-muted/45 p-2" data-testid="profile-xp-block">
-              <p className="text-xs text-muted-foreground">XP</p>
+              <p className="text-xs text-muted-foreground">{t(lang, "metrics.xp")}</p>
               <p className="font-bold text-primary" data-testid="profile-xp-value">
                 {profile?.xp || user?.xp || 0}
               </p>
             </div>
             <div className="rounded-xl bg-muted/45 p-2" data-testid="profile-level-block">
-              <p className="text-xs text-muted-foreground">Level</p>
+              <p className="text-xs text-muted-foreground">{t(lang, "metrics.level")}</p>
               <p className="font-bold text-secondary" data-testid="profile-level-value">
                 {profile?.level || user?.level || "Beginner"}
               </p>
             </div>
             <div className="rounded-xl bg-muted/45 p-2" data-testid="profile-streak-block">
-              <p className="text-xs text-muted-foreground">Streak</p>
+              <p className="text-xs text-muted-foreground">{t(lang, "metrics.streak")}</p>
               <p className="flex items-center justify-center gap-1 font-bold" data-testid="profile-streak-value">
                 <Flame className="h-4 w-4 text-orange-500" />
                 {profile?.streak || user?.streak || 0}
