@@ -17,6 +17,7 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
   const [search, setSearch] = useState("");
   const [posting, setPosting] = useState(false);
   const [busyPostId, setBusyPostId] = useState("");
+  const [moderationMode, setModerationMode] = useState(false);
   const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
   const isModerator = (user?.xp || 0) >= 250;
 
@@ -24,10 +25,12 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
 
   const loadPosts = async (categoryValue = activeCategory, searchValue = search) => {
     try {
-      const response = await api.get("/community/posts", {
+      const endpoint = moderationMode && isModerator ? "/community/moderation/posts" : "/community/posts";
+      const response = await api.get(endpoint, {
         params: {
           category: categoryValue,
           search: searchValue,
+          status_filter: moderationMode && isModerator ? "all" : undefined,
         },
       });
       setPosts(response.data);
@@ -38,7 +41,7 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
 
   useEffect(() => {
     loadPosts();
-  }, [lang]);
+  }, [lang, moderationMode]);
 
   const createPost = async (event) => {
     event.preventDefault();
@@ -101,6 +104,20 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
           <CardTitle className="text-lg">{t(lang, "community.create")}</CardTitle>
         </CardHeader>
         <CardContent>
+          {isModerator ? (
+            <div className="mb-3" data-testid="community-moderation-toggle-wrap">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-[40px] rounded-full"
+                onClick={() => setModerationMode((prev) => !prev)}
+                data-testid="community-moderation-toggle"
+              >
+                {moderationMode ? "Exit moderation queue" : "Open moderation queue"}
+              </Button>
+            </div>
+          ) : null}
+
           <div className="mb-3 flex flex-wrap gap-2" data-testid="community-filter-chip-list">
             {categories.map((categoryItem) => (
               <button

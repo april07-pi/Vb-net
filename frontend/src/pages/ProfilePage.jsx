@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Award, BookOpenText, Flame, UserRound } from "lucide-react";
+import { toast } from "sonner";
 import { MobileShell } from "@/components/layout/MobileShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ export const ProfilePage = ({ user, setUser, onLogout, onLanguageChange }) => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [generatingCertificate, setGeneratingCertificate] = useState(false);
+  const [prewarmingLanguages, setPrewarmingLanguages] = useState(false);
   const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
 
   useEffect(() => {
@@ -53,6 +55,23 @@ export const ProfilePage = ({ user, setUser, onLogout, onLanguageChange }) => {
       URL.revokeObjectURL(link.href);
     } finally {
       setGeneratingCertificate(false);
+    }
+  };
+
+  const prewarmAllLanguages = async () => {
+    const xp = profile?.xp || user?.xp || 0;
+    if (xp < 50) {
+      toast.error(t(lang, "profile.prewarmNeedXp"));
+      return;
+    }
+    setPrewarmingLanguages(true);
+    try {
+      await api.post("/translations/prewarm?language=all");
+      toast.success(t(lang, "profile.prewarmDone"));
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to optimize language packs.");
+    } finally {
+      setPrewarmingLanguages(false);
     }
   };
 
@@ -141,6 +160,15 @@ export const ProfilePage = ({ user, setUser, onLogout, onLanguageChange }) => {
 
       <Button onClick={downloadCertificate} className="min-h-[44px] w-full rounded-full bg-secondary text-white" data-testid="profile-download-certificate-button">
         {generatingCertificate ? t(lang, "profile.preparingCert") : t(lang, "profile.downloadCert")}
+      </Button>
+
+      <Button
+        onClick={prewarmAllLanguages}
+        className="min-h-[44px] w-full rounded-full bg-primary text-white"
+        disabled={prewarmingLanguages}
+        data-testid="profile-prewarm-languages-button"
+      >
+        {prewarmingLanguages ? t(lang, "profile.prewarming") : t(lang, "profile.prewarm")}
       </Button>
 
       <Button onClick={logout} variant="outline" className="min-h-[44px] w-full rounded-full" data-testid="profile-logout-button">

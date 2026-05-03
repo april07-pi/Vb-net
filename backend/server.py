@@ -1201,6 +1201,46 @@ async def get_posts(
     return normalized_posts
 
 
+@api_router.get("/community/moderation/posts", response_model=List[CommunityPost])
+async def get_moderation_posts(
+    search: str = Query(default="", max_length=120),
+    category: str = Query(default="all", max_length=40),
+    status_filter: str = Query(default="hidden", max_length=20),
+    current_user: Dict = Depends(get_user_or_401),
+) -> List[CommunityPost]:
+    if not can_moderate(current_user):
+        raise HTTPException(status_code=403, detail="You need at least 250 XP to moderate posts")
+
+    status_options = {"visible", "hidden", "removed", "all"}
+    selected_status = status_filter if status_filter in status_options else "hidden"
+
+    query_filter: Dict = {}
+    if selected_status != "all":
+        query_filter["status"] = selected_status
+
+    if category and category != "all":
+        query_filter["category"] = category
+
+    if search:
+        query_filter["$or"] = [
+            {"title": {"$regex": search, "$options": "i"}},
+            {"content": {"$regex": search, "$options": "i"}},
+            {"user_name": {"$regex": search, "$options": "i"}},
+        ]
+
+    posts = await db.posts.find(query_filter, {"_id": 0}).sort("created_at", -1).to_list(250)
+    normalized_posts = []
+    for post in posts:
+        if not post.get("category"):
+            post["category"] = "general"
+        if not post.get("status"):
+            post["status"] = "visible"
+        if "report_count" not in post:
+            post["report_count"] = len(post.get("reports", []))
+        normalized_posts.append(CommunityPost(**post))
+    return normalized_posts
+
+
 @api_router.post("/community/posts", response_model=CommunityPost)
 async def create_post(payload: CommunityPostCreate, current_user: Dict = Depends(get_user_or_401)) -> CommunityPost:
     normalized_category = payload.category.strip().lower() if payload.category else "general"

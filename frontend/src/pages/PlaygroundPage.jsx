@@ -47,6 +47,22 @@ const buildSafeJavaScriptSandbox = (code, timeoutText, resultText) => {
   const escapedCode = JSON.stringify(code);
   const escapedTimeout = JSON.stringify(timeoutText);
   const escapedResult = JSON.stringify(resultText);
+  const workerSource = [
+    "self.console = {",
+    "  log: (...args) => self.postMessage({ type: 'log', value: args.join(' ') })",
+    "};",
+    "self.onmessage = (event) => {",
+    "  const userCode = event.data.code || '';",
+    "  try {",
+    "    const fn = new Function('\\\"use strict\\\";\\n' + userCode);",
+    "    const result = fn();",
+    "    self.postMessage({ type: 'result', value: result === undefined ? '' : String(result) });",
+    "  } catch (err) {",
+    "    self.postMessage({ type: 'error', value: err?.message || 'Unknown error' });",
+    "  }",
+    "};",
+  ].join("\n");
+  const escapedWorkerSource = JSON.stringify(workerSource);
 
   return `
 <!doctype html>
@@ -66,9 +82,7 @@ const buildSafeJavaScriptSandbox = (code, timeoutText, resultText) => {
       const resultLabel = ${escapedResult};
       const out = document.getElementById('out');
 
-      const workerScript = \
-"self.console={log:(...a)=>self.postMessage({type:'log',value:a.join(' ')})};" +
-"self.onmessage=(event)=>{const userCode=event.data.code;try{const result=(new Function('\\\"use strict\\\";\\n'+userCode))();self.postMessage({type:'result',value:result===undefined?'':String(result)});}catch(err){self.postMessage({type:'error',value:err.message});}};";
+      const workerScript = ${escapedWorkerSource};
 
       const blob = new Blob([workerScript], { type: 'application/javascript' });
       const worker = new Worker(URL.createObjectURL(blob));
