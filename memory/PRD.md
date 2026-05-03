@@ -80,6 +80,17 @@ Required modules:
 - Added language-aware offline pack keys per course+language for better multilingual offline behavior.
 - Added test credentials memo file and passed review test suite (`/app/test_reports/iteration_6.json`, backend/frontend 100%).
 
+### 2026-05-03 (Final polish: detailed lessons + analytics + stability)
+- Added detailed lesson experience for all lessons: step-by-step path, worksheet text, mini quiz, and video lesson placeholders in schema/API/UI.
+- Extended translation coverage to include new lesson detail fields and enabled full multilingual lesson delivery path for all 11 languages.
+- Added Google-style runtime UI language pack hydration endpoint (`/api/i18n/ui-pack`) with non-blocking background translation caching.
+- Added new moderation analytics API (`/api/community/moderation/analytics`) and frontend Moderation Dashboard route with trend cards, category stats, and reporter activity table.
+- Deepened Visual Basic validator with checklist scoring, level grading, and actionable hints.
+- Fixed auth/bootstrap race conditions and protected-route reload stability by adding synchronous token bootstrap + 401 retry interceptor + startup profile sync.
+- Fixed dashboard stale XP flash (removed hardcoded 0 placeholder; now loading state shown until data resolves).
+- Added transient retry logic for signup/login to handle occasional network-abort scenarios gracefully.
+- Latest verification: `/app/test_reports/iteration_10.json` confirms requested stabilization scope passed.
+
 ## Prioritized Backlog
 ### P0 (Critical)
 - Replace static JWT secret in env with rotated secure secret management policy.
