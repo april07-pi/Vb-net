@@ -1,0 +1,57 @@
+{
+  "summary": "Retested auth bootstrap/race and finalization updates on public URL with backend + frontend coverage. Backend regression suite passed (5/5), protected-route direct navigation/hard reload no longer produced 401 in tested UI flows, moderation dashboard loaded reliably for moderator accounts, and localization/detailed lessons/VB validator/community core flows worked. Observed one flaky signup attempt (request aborted) and a short-lived dashboard XP stale render (0 -> correct value after fetch settles).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "DashboardPage",
+        "issue": "After login/completion, XP can briefly render as 0 before updating to server value after data fetch settles (~5s in test).",
+        "selector": "[data-testid='dashboard-xp-value']",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Auth signup",
+        "issue": "One focused UI run hit request abort on /api/auth/signup and showed generic auth error; subsequent login/signup flows succeeded.",
+        "affected_selectors": [
+          "[data-testid='auth-submit-button']",
+          "[data-testid='auth-error-message']"
+        ]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration9_auth_bootstrap_regression.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Consider replacing dashboard default numeric placeholders with loading skeleton/state to avoid brief stale XP=0 flash.",
+    "Investigate occasional aborted signup request in UI path (likely transient/network timing) and add lightweight retry/UX hint if needed.",
+    "Keep monitoring protected-route direct navigation/reload race; no 401 reproduced in this iteration."
+  ],
+  "critical_code_review_comments": [
+    "`/app/backend/server.py` remains very large (>1700 lines), increasing regression risk; split into routers/services/schemas.",
+    "MOCKED: Visual Basic execution remains validator-guidance mode.",
+    "MOCKED: Tutor fallback remains rule-based when LLM is unavailable.",
+    "`/app/auth_testing.md` is missing in workspace; cannot apply Emergent auth playbook document checks."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration9_auth_bootstrap_regression.py",
+    "/app/test_reports/iteration_9.json"
+  ],
+  "success_rate": {
+    "backend": "100%",
+    "frontend": "90%"
+  },
+  "test_credentials": "Read /app/memory/test_credentials.md. It contains no fixed user credentials; tests used generated accounts on public URL.",
+  "seed_data_creation": "Created TEST_ITER9 users, one seeded login user (phone 0777808573), and one moderator-seeded user (phone 0897555254, xp 270) for direct-nav/reload moderation verification.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Key requested regressions now pass: protected route reload/direct nav did not reproduce 401; moderator dashboard direct navigation + hard reload remained stable with metrics visible. Non-moderator moderation route correctly showed access denied after reload. Localization toggle worked en->zu->en, detailed lesson cards rendered, VB validator output rendered, community create/search worked. One signup run failed with net::ERR_ABORTED and one transient dashboard XP delay remains.",
+  "rca of the issue": "Primary previously reported race appears mitigated (no 401 reproduced in this iteration). Remaining UX inconsistency: dashboard renders fallback XP 0 before async dashboard/profile fetch resolves, then updates to correct XP (observed 0 -> 30). One auth failure run showed /api/auth/signup request aborted (browser/network abort) rather than a deterministic backend validation failure; backend auth endpoint passed pytest and subsequent UI auth runs."
+}

@@ -63,10 +63,25 @@ function App() {
     return () => window.removeEventListener("kodemamas-i18n-updated", handler);
   }, []);
 
+  useEffect(() => {
+    const syncProfile = async () => {
+      if (!token) return;
+      try {
+        const response = await api.get("/profile");
+        localStorage.setItem(USER_KEY, JSON.stringify(response.data.user));
+        setUser(response.data.user);
+      } catch {
+        // keep existing local session data
+      }
+    };
+    syncProfile();
+  }, [token]);
+
   const onAuthSuccess = useCallback((payload) => {
     localStorage.setItem(TOKEN_KEY, payload.token);
     localStorage.setItem(USER_KEY, JSON.stringify(payload.user));
     localStorage.setItem("kodemamas_language", payload.user.language || "en");
+    applyAuthToken(payload.token);
     setToken(payload.token);
     setUser(payload.user);
   }, []);

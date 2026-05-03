@@ -10,7 +10,7 @@ import api from "@/lib/api";
 import { addOfflineCompletion, getCoursePack } from "@/lib/offline";
 import { t } from "@/lib/i18n";
 
-export const LessonPage = ({ user, onLogout, onLanguageChange }) => {
+export const LessonPage = ({ user, setUser, onLogout, onLanguageChange }) => {
   const navigate = useNavigate();
   const { courseId, lessonId } = useParams();
   const [lesson, setLesson] = useState(null);
@@ -77,6 +77,19 @@ export const LessonPage = ({ user, onLogout, onLanguageChange }) => {
     try {
       const response = await api.post("/lessons/complete", payload);
       toast.success(response.data.message);
+      setUser((prev) => {
+        if (!prev) return prev;
+        const updatedUser = {
+          ...prev,
+          xp: response.data.xp,
+          level: response.data.level,
+          streak: response.data.streak,
+          badges: response.data.badges,
+          completed_lessons: response.data.completed_lessons,
+        };
+        localStorage.setItem("kodemamas_user", JSON.stringify(updatedUser));
+        return updatedUser;
+      });
       navigate("/courses");
     } catch (error) {
       toast.error(error.response?.data?.detail || "Unable to complete lesson.");
