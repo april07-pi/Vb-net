@@ -1,0 +1,141 @@
+{
+  "theme": "Light",
+  "archetype": "Organic & Earthy with Vibrant Accents",
+  "design_context": "Mobile App (Expo React Native)",
+  "typography": {
+    "primary_font": "Outfit",
+    "secondary_font": "Inter",
+    "hierarchy": {
+      "h1": "text-4xl font-black tracking-tight",
+      "h2": "text-3xl font-bold tracking-tight",
+      "h3": "text-2xl font-bold",
+      "h4": "text-xl font-semibold",
+      "body": "text-base font-normal leading-relaxed",
+      "label": "text-sm font-medium tracking-wide uppercase",
+      "caption": "text-xs font-normal text-[#5C4F4D]"
+    }
+  },
+  "colors": {
+    "background": {
+      "primary": "#FFF9F5", 
+      "secondary": "#FFFFFF",
+      "tertiary": "#F2E8DF"
+    },
+    "text": {
+      "primary": "#2D2422",
+      "secondary": "#5C4F4D",
+      "inverse": "#FFFFFF"
+    },
+    "brand": {
+      "primary": "#E05A47", 
+      "primary_light": "#FCD9D4",
+      "secondary": "#F3B562", 
+      "tertiary": "#0E7C7B" 
+    },
+    "status": {
+      "success": "#2D8A56",
+      "warning": "#F3B562",
+      "error": "#D33F49"
+    }
+  },
+  "spacing_and_layout": {
+    "base_unit": "8px",
+    "screen_padding": "p-6",
+    "touch_targets": "min-h-[44px] min-w-[44px]",
+    "border_radius": {
+      "sm": "rounded-lg",
+      "md": "rounded-xl",
+      "lg": "rounded-2xl",
+      "full": "rounded-full"
+    },
+    "shadows": {
+      "sm": "shadow-sm shadow-brand-primary/10",
+      "md": "shadow-md shadow-brand-primary/10",
+      "lg": "shadow-lg shadow-brand-primary/15"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#E05A47] text-white font-bold rounded-2xl min-h-[56px] flex items-center justify-center shadow-md",
+      "secondary": "bg-[#FCD9D4] text-[#E05A47] font-bold rounded-2xl min-h-[56px] flex items-center justify-center",
+      "outline": "border-2 border-[#E05A47] text-[#E05A47] font-bold rounded-2xl min-h-[56px] flex items-center justify-center",
+      "ghost": "bg-transparent text-[#5C4F4D] font-semibold rounded-2xl min-h-[56px] flex items-center justify-center"
+    },
+    "cards": {
+      "base": "bg-white rounded-2xl p-6 shadow-md border border-[#F2E8DF]",
+      "interactive": "bg-white rounded-2xl p-6 shadow-md border border-[#F2E8DF] active:scale-95 transition-transform"
+    },
+    "inputs": {
+      "text": "bg-[#F2E8DF] border-none rounded-xl px-4 py-4 text-[#2D2422] font-medium min-h-[56px] focus:border-2 focus:border-[#E05A47]"
+    },
+    "bottom_tab": {
+      "container": "bg-white border-t border-[#F2E8DF] py-2 px-6 flex justify-between items-center rounded-t-3xl shadow-lg",
+      "icon_active": "text-[#E05A47]",
+      "icon_inactive": "text-[#C2B5B3]"
+    }
+  },
+  "screens": {
+    "splash_onboarding": {
+      "description": "Warm and welcoming. Features an image of African women coding. Language selector as distinct, touch-friendly rounded buttons.",
+      "layout": "Flex column, centered content, image at top (max-h 50vh), title, subtitle, buttons at bottom with 44pt touch targets.",
+      "visuals": "Use the unsplash image of woman coding. Big, bold 'KodeMamas' title in primary brand color."
+    },
+    "dashboard": {
+      "description": "Gamified home screen. Top bar shows streak (flame icon) and XP. Main area shows current track, daily goal, and horizontal scroll for lesson tracks.",
+      "layout": "Scrollable flex column. Profile header at top. Gamification stats in a 'bento' grid (2 columns for stats). Horizontal scrollview for lesson cards.",
+      "visuals": "Cards have soft shadows, rounded corners. Use #F3B562 for streak/XP highlights."
+    },
+    "lesson_player": {
+      "description": "Interactive, low-data lesson view. Focus on readability. Step-by-step progress bar at top.",
+      "layout": "Progress bar fixed at top. Content in scrollview. Large text for readability. Code snippets in dark blocks (Monospace font). Fixed bottom CTA for 'Next Step'.",
+      "visuals": "Clear typography. Use #0E7C7B (vibrant green) for success states and checkmarks."
+    },
+    "ai_tutor": {
+      "description": "Chat interface with the AI Tutor. Friendly and supportive tone.",
+      "layout": "Chat bubble layout. Tutor bubbles on left (light green/grey background), user on right (primary brand color). Input field and send button fixed at bottom.",
+      "visuals": "Use the AI Tutor Mascot image as the avatar for the AI."
+    }
+  },
+  "media": {
+    "images": [
+      {
+        "category": "onboarding_hero",
+        "url": "https://images.unsplash.com/photo-1675250719891-37d4747c9e3d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2OTV8MHwxfHNlYXJjaHwxfHxhZnJpY2FuJTIwd29tZW4lMjBjb2RpbmclMjBsYXB0b3B8ZW58MHx8fHwxNzc3ODE2NzM0fDA&ixlib=rb-4.1.0&q=85",
+        "description": "African woman happily coding on a laptop, warm lighting, perfect for welcome screen"
+      },
+      {
+        "category": "community_banner",
+        "url": "https://images.unsplash.com/photo-1633504885008-f8fed592a06a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2OTV8MHwxfHNlYXJjaHwyfHxhZnJpY2FuJTIwd29tZW4lMjBjb2RpbmclMjBsYXB0b3B8ZW58MHx8fHwxNzc3ODE2NzM0fDA&ixlib=rb-4.1.0&q=85",
+        "description": "African woman studying at a desk, use for profile or community headers"
+      },
+      {
+        "category": "ai_tutor_avatar",
+        "url": "https://static.prod-images.emergentagent.com/jobs/4814f62a-7ab2-4a05-a99a-027f46c64ee6/images/394622c8cec3a1739b9978e5a24b45d59119223026f70ea4d6985fb3fa9eeb2c.png",
+        "description": "Friendly AI tutor robot mascot for the chat interface"
+      }
+    ],
+    "icons": {
+      "library": "lucide-react-native",
+      "instructions": "Use Lucide icons for all UI elements. Use Phosphor icons if lucide is not expressive enough. Badges (Streak, Star, Shield) should be constructed using SVG icons with circular background views colored in vibrant brand colors."
+    }
+  },
+  "interactions_and_motion": {
+    "button_press": "Opacity reduction to 0.7 on press, scale down to 0.95 (React Native Pressable)",
+    "screen_transitions": "Standard React Navigation slide from right",
+    "micro_interactions": "Celebrate lesson completion with a subtle scale up and down of the success icon, or a confetti effect if available."
+  },
+  "accessibility": {
+    "contrast": "All text over colored backgrounds must exceed 4.5:1 ratio.",
+    "touch_targets": "Minimum 44x44 points for all interactive elements.",
+    "testing": "All interactive elements MUST include testID attribute (e.g., testID='login-submit-button')."
+  },
+  "instructions_to_main_agent": [
+    "Use standard React Native components (View, Text, TouchableOpacity, Pressable, ScrollView).",
+    "Use StyleSheet or Tailwind (via NativeWind) for styling. The classes provided in typography and components can be translated to StyleSheet properties if NativeWind is not configured.",
+    "All fonts should be loaded via expo-font. Prioritize Outfit (Headings) and Inter (Body).",
+    "The UI should feel organic, warm, and culturally vibrant, not cold or corporate. Utilize the rounded-2xl (16px) and rounded-3xl (24px) border radii for cards and buttons.",
+    "Never use generic placeholders for images. Use the provided image URLs in the media section.",
+    "Ensure 8pt grid system for spacing padding and margins.",
+    "Always apply testID attributes to interactive elements for e2e testing."
+  ]
+}
