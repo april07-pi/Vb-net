@@ -47,6 +47,12 @@ llm_cooldown_until: Optional[datetime] = None
 translation_semaphore = asyncio.Semaphore(TRANSLATION_BATCH_LIMIT)
 ui_pack_translation_in_progress: set[str] = set()
 lesson_translation_prewarm_running = False
+lesson_translation_prewarm_status: Dict = {
+    "running": False,
+    "completed_languages": [],
+    "failed_languages": [],
+    "updated_at": "",
+}
 
 COMMUNITY_REPORT_THRESHOLD = 3
 COMMUNITY_BLOCKED_TERMS = {
@@ -784,6 +790,12 @@ def normalize_language_code(language: Optional[str]) -> str:
     return candidate if candidate in supported_language_codes() else "en"
 
 
+def has_substantial_text(value: str) -> bool:
+    clean = re.sub(r"<[^>]+>", " ", value or "")
+    letters = re.findall(r"[A-Za-z]{3,}", clean)
+    return len(letters) >= 4
+
+
 async def llm_translate_fields(
     cache_key: str,
     payload: Dict[str, str],
@@ -828,7 +840,16 @@ async def llm_translate_fields(
         "Return only a JSON object with the exact same keys."
     )
 
-    try:
+    strict_prompt = (
+        f"Target language: {language_label} ({language_code})\n"
+        f"Content context: {context}\n"
+        "You MUST translate all natural-language sentences into the target language. "
+        "Only keep programming syntax keywords unchanged (e.g., HTML, CSS, JavaScript, If, MsgBox).\n"
+        f"JSON input: {json.dumps(payload, ensure_ascii=False)}\n"
+        "Return ONLY valid JSON with the same keys."
+    )
+
+    async def attempt_translation(active_prompt: str) -> Dict[str, str]:
         async with translation_semaphore:
             chat = LlmChat(
                 api_key=EMERGENT_LLM_KEY,
@@ -836,15 +857,29 @@ async def llm_translate_fields(
                 system_message=system_message,
             ).with_model(MAMAAI_PROVIDER, MAMAAI_MODEL)
             response_text = await asyncio.wait_for(
-                chat.send_message(UserMessage(text=prompt)),
+                chat.send_message(UserMessage(text=active_prompt)),
                 timeout=TRANSLATION_TIMEOUT_SECONDS,
             )
 
         translated_raw = extract_json_object(str(response_text))
-        translated_payload = {
+        return {
             key: str(translated_raw.get(key, value))
             for key, value in payload.items()
         }
+
+    try:
+        translated_payload = await attempt_translation(prompt)
+
+        changed_count = sum(1 for key, value in payload.items() if translated_payload.get(key, value) != value)
+        has_text_values = any(has_substantial_text(value) for value in payload.values())
+
+        if changed_count == 0 and has_text_values:
+            translated_payload = await attempt_translation(strict_prompt)
+            changed_count = sum(1 for key, value in payload.items() if translated_payload.get(key, value) != value)
+
+        if changed_count == 0 and has_text_values:
+            return payload
+
         await db.content_translations.update_one(
             {
                 "cache_key": cache_key,
@@ -1121,15 +1156,30 @@ async def build_moderation_analytics() -> ModerationAnalyticsResponse:
 
 async def run_lesson_translation_prewarm(languages_to_process: List[str]) -> None:
     global lesson_translation_prewarm_running
+    lesson_translation_prewarm_status["running"] = True
+    lesson_translation_prewarm_status["completed_languages"] = []
+    lesson_translation_prewarm_status["failed_languages"] = []
+    lesson_translation_prewarm_status["updated_at"] = utc_iso_now()
+
+    async def process_language(lang: str) -> None:
+        if lang == "en":
+            return
+        try:
+            courses = await db.courses.find({}, {"_id": 0}).to_list(50)
+            await asyncio.gather(*[localize_course(course, lang, allow_live_translation=True) for course in courses])
+            lesson_translation_prewarm_status["completed_languages"].append(lang)
+        except Exception:
+            lesson_translation_prewarm_status["failed_languages"].append(lang)
+        finally:
+            lesson_translation_prewarm_status["updated_at"] = utc_iso_now()
+
     try:
-        courses = await db.courses.find({}, {"_id": 0}).to_list(50)
-        for lang in languages_to_process:
-            if lang == "en":
-                continue
-            for course in courses:
-                await localize_course(course, lang, allow_live_translation=True)
+        targets = [lang for lang in languages_to_process if lang != "en"]
+        await asyncio.gather(*[process_language(lang) for lang in targets])
     finally:
         lesson_translation_prewarm_running = False
+        lesson_translation_prewarm_status["running"] = False
+        lesson_translation_prewarm_status["updated_at"] = utc_iso_now()
 
 
 def evaluate_answer(answer: str, keywords: List[str]) -> bool:
@@ -1517,6 +1567,16 @@ async def prewarm_translations(
         translated_items=0,
         message="Translation cache prewarm started in background",
     )
+
+
+@api_router.get("/translations/prewarm/status")
+async def translation_prewarm_status() -> Dict:
+    return {
+        "running": lesson_translation_prewarm_status.get("running", False),
+        "completed_languages": lesson_translation_prewarm_status.get("completed_languages", []),
+        "failed_languages": lesson_translation_prewarm_status.get("failed_languages", []),
+        "updated_at": lesson_translation_prewarm_status.get("updated_at", ""),
+    }
 
 
 @api_router.post("/lessons/complete", response_model=CompletionResponse)

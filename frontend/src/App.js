@@ -52,7 +52,7 @@ function App() {
 
     const retryTimer = window.setInterval(() => {
       hydrateLanguagePack(activeLanguage);
-    }, 20000);
+    }, 5000);
 
     return () => window.clearInterval(retryTimer);
   }, [user]);

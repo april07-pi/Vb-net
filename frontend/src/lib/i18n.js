@@ -350,7 +350,15 @@ export const hydrateLanguagePack = async (lang) => {
 
   const cached = loadRuntimePack(code);
   const existingKeys = Object.keys(cached || {});
-  if (existingKeys.length >= Math.floor(Object.keys(EN).length * 0.95)) {
+  const sentinelKeys = ["shell.dashboard", "shell.community", "landing.startLearning"];
+  const translatedSignals = sentinelKeys.filter(
+    (key) => cached?.[key] && cached[key] !== EN[key],
+  ).length;
+
+  if (
+    existingKeys.length >= Math.floor(Object.keys(EN).length * 0.95)
+    && translatedSignals >= 2
+  ) {
     return;
   }
 

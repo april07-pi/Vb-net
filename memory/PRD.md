@@ -91,6 +91,13 @@ Required modules:
 - Added transient retry logic for signup/login to handle occasional network-abort scenarios gracefully.
 - Latest verification: `/app/test_reports/iteration_10.json` confirms requested stabilization scope passed.
 
+### 2026-05-03 (Language completion patch)
+- Fixed non-isiZulu language gaps by prewarming and validating translation caches for all remaining SA languages.
+- Improved translation robustness: added strict re-translation retry when output is unchanged English for non-English targets.
+- Fixed stale UI language-pack behavior by detecting and replacing old English-filled runtime caches.
+- Increased runtime hydration retry frequency and confirmed translated nav/microcopy rendering for Tshivenda and other remaining languages.
+- Regenerated missing Afrikaans + Sepedi lesson translations and validated localized detailed lesson fields.
+
 ## Prioritized Backlog
 ### P0 (Critical)
 - Replace static JWT secret in env with rotated secure secret management policy.
