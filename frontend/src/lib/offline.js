@@ -1,6 +1,8 @@
 const OFFLINE_QUEUE_KEY = "kodemamas_offline_queue";
 const COURSE_PACK_PREFIX = "kodemamas_course_pack_";
 
+const packKey = (courseId, language = "en") => `${COURSE_PACK_PREFIX}${courseId}_${language}`;
+
 const safeRead = (key, fallback) => {
   try {
     const raw = localStorage.getItem(key);
@@ -24,22 +26,24 @@ export const clearOfflineQueue = () => {
   localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify([]));
 };
 
-export const saveCoursePack = (courseId, packPayload) => {
-  localStorage.setItem(`${COURSE_PACK_PREFIX}${courseId}`, JSON.stringify(packPayload));
+export const saveCoursePack = (courseId, language, packPayload) => {
+  localStorage.setItem(packKey(courseId, language), JSON.stringify(packPayload));
 };
 
-export const getCoursePack = (courseId) => safeRead(`${COURSE_PACK_PREFIX}${courseId}`, null);
+export const getCoursePack = (courseId, language = "en") => safeRead(packKey(courseId, language), null);
 
 export const listDownloadedPacks = () => {
   const packs = [];
   for (let i = 0; i < localStorage.length; i += 1) {
     const key = localStorage.key(i);
     if (!key?.startsWith(COURSE_PACK_PREFIX)) continue;
-    const courseId = key.replace(COURSE_PACK_PREFIX, "");
+    const courseLang = key.replace(COURSE_PACK_PREFIX, "");
+    const [courseId, language = "en"] = courseLang.split("_");
     const value = safeRead(key, null);
     if (value) {
       packs.push({
         courseId,
+        language,
         lessonCount: value.lessons?.length || 0,
         downloadedAt: value.downloaded_at,
       });

@@ -16,7 +16,9 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [posting, setPosting] = useState(false);
+  const [busyPostId, setBusyPostId] = useState("");
   const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
+  const isModerator = (user?.xp || 0) >= 250;
 
   const categories = ["all", "general", "question", "project", "help"];
 
@@ -36,7 +38,7 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
 
   useEffect(() => {
     loadPosts();
-  }, []);
+  }, [lang]);
 
   const createPost = async (event) => {
     event.preventDefault();
@@ -57,6 +59,38 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
       toast.error(t(lang, "community.errorCreate"));
     } finally {
       setPosting(false);
+    }
+  };
+
+  const reportPost = async (postId) => {
+    const reason = window.prompt(t(lang, "community.reportPrompt"), "abuse") || "community-guidelines";
+    if (!reason.trim()) return;
+
+    setBusyPostId(postId);
+    try {
+      await api.post(`/community/posts/${postId}/report`, { reason });
+      toast.success(t(lang, "community.reportSuccess"));
+      await loadPosts(activeCategory, search);
+    } catch {
+      toast.error(t(lang, "community.reportFailure"));
+    } finally {
+      setBusyPostId("");
+    }
+  };
+
+  const moderatePost = async (postId, action) => {
+    setBusyPostId(postId);
+    try {
+      await api.post(`/community/posts/${postId}/moderate`, {
+        action,
+        note: `Action by ${user?.name || "moderator"}`,
+      });
+      toast.success(t(lang, "community.moderationSuccess"));
+      await loadPosts(activeCategory, search);
+    } catch {
+      toast.error(t(lang, "community.moderationFailure"));
+    } finally {
+      setBusyPostId("");
     }
   };
 
@@ -159,6 +193,63 @@ export const CommunityPage = ({ user, onLogout, onLanguageChange }) => {
                 <p className="mt-2 text-xs text-muted-foreground" data-testid={`community-post-meta-${post.id}`}>
                   by {post.user_name} • {new Date(post.created_at).toLocaleString()}
                 </p>
+                <p className="mt-1 text-[11px] text-muted-foreground" data-testid={`community-post-reports-${post.id}`}>
+                  {t(lang, "community.reportCount", { count: post.report_count || 0 })}
+                </p>
+
+                {post.status !== "visible" ? (
+                  <p className="mt-1 rounded-lg bg-yellow-100 px-2 py-1 text-[11px] font-semibold text-yellow-800" data-testid={`community-post-hidden-${post.id}`}>
+                    {t(lang, "community.postHidden")}
+                  </p>
+                ) : null}
+
+                <div className="mt-2 flex flex-wrap gap-2" data-testid={`community-post-actions-${post.id}`}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busyPostId === post.id || post.user_id === user?.id}
+                    onClick={() => reportPost(post.id)}
+                    data-testid={`community-report-button-${post.id}`}
+                  >
+                    {busyPostId === post.id ? t(lang, "community.reported") : t(lang, "community.report")}
+                  </Button>
+
+                  {isModerator ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => moderatePost(post.id, "restore")}
+                        disabled={busyPostId === post.id}
+                        data-testid={`community-moderate-restore-${post.id}`}
+                      >
+                        {t(lang, "community.moderateRestore")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => moderatePost(post.id, "hide")}
+                        disabled={busyPostId === post.id}
+                        data-testid={`community-moderate-hide-${post.id}`}
+                      >
+                        {t(lang, "community.moderateHide")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => moderatePost(post.id, "remove")}
+                        disabled={busyPostId === post.id}
+                        data-testid={`community-moderate-remove-${post.id}`}
+                      >
+                        {t(lang, "community.moderateRemove")}
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
               </article>
             ))
           ) : (

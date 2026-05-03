@@ -14,6 +14,104 @@ const templates = {
   "visual-basic": "Dim name As String\nname = \"Mama\"\nMsgBox(name)",
 };
 
+const RESTRICTED_JS_PATTERN = /\b(fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|document\.cookie|navigator\.serviceWorker|importScripts|window\.open|postMessage\s*\(|while\s*\(\s*true\s*\)|for\s*\(\s*;\s*;\s*\))/i;
+
+const sanitizeHtmlInput = (rawHtml) => {
+  return rawHtml
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
+    .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, "")
+    .replace(/<object[\s\S]*?>[\s\S]*?<\/object>/gi, "")
+    .replace(/<embed[\s\S]*?>/gi, "")
+    .replace(/on\w+\s*=\s*"[^"]*"/gi, "")
+    .replace(/on\w+\s*=\s*'[^']*'/gi, "")
+    .replace(/on\w+\s*=\s*[^\s>]+/gi, "");
+};
+
+const buildSafeHtmlPreview = (sanitizedHtml) => `
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https:; font-src data: https:;" />
+    <style>
+      body { font-family: Arial, sans-serif; padding: 12px; margin: 0; color: #264653; }
+    </style>
+  </head>
+  <body>
+    ${sanitizedHtml}
+  </body>
+</html>
+`;
+
+const buildSafeJavaScriptSandbox = (code, timeoutText, resultText) => {
+  const escapedCode = JSON.stringify(code);
+  const escapedTimeout = JSON.stringify(timeoutText);
+  const escapedResult = JSON.stringify(resultText);
+
+  return `
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { font-family: monospace; padding: 10px; margin: 0; background: #0f172a; color: #d1fae5; }
+      #out { white-space: pre-wrap; line-height: 1.5; }
+    </style>
+  </head>
+  <body>
+    <div id="out">Running safely...</div>
+    <script>
+      const code = ${escapedCode};
+      const timeoutLabel = ${escapedTimeout};
+      const resultLabel = ${escapedResult};
+      const out = document.getElementById('out');
+
+      const workerScript = \
+"self.console={log:(...a)=>self.postMessage({type:'log',value:a.join(' ')})};" +
+"self.onmessage=(event)=>{const userCode=event.data.code;try{const result=(new Function('\\\"use strict\\\";\\n'+userCode))();self.postMessage({type:'result',value:result===undefined?'':String(result)});}catch(err){self.postMessage({type:'error',value:err.message});}};";
+
+      const blob = new Blob([workerScript], { type: 'application/javascript' });
+      const worker = new Worker(URL.createObjectURL(blob));
+      const logs = [];
+      let finished = false;
+
+      const timer = setTimeout(() => {
+        if (finished) return;
+        worker.terminate();
+        out.textContent = timeoutLabel;
+      }, 1200);
+
+      worker.onmessage = (event) => {
+        const data = event.data || {};
+        if (data.type === 'log') {
+          logs.push(data.value);
+          return;
+        }
+        if (data.type === 'error') {
+          clearTimeout(timer);
+          finished = true;
+          out.textContent = 'Error: ' + data.value;
+          worker.terminate();
+          return;
+        }
+        if (data.type === 'result') {
+          clearTimeout(timer);
+          finished = true;
+          const chunks = [];
+          if (logs.length) chunks.push(logs.join('\\n'));
+          chunks.push(data.value ? ('Result: ' + data.value) : resultLabel);
+          out.textContent = chunks.join('\\n');
+          worker.terminate();
+        }
+      };
+
+      worker.postMessage({ code });
+    </script>
+  </body>
+</html>
+`;
+};
+
 export const PlaygroundPage = ({ user, onLogout, onLanguageChange }) => {
   const [languageOptions, setLanguageOptions] = useState([
     { id: "html", label: "HTML" },
@@ -24,6 +122,8 @@ export const PlaygroundPage = ({ user, onLogout, onLanguageChange }) => {
   const [language, setLanguage] = useState("html");
   const [code, setCode] = useState(templates.html);
   const [output, setOutput] = useState("");
+  const [sandboxDoc, setSandboxDoc] = useState("");
+  const [sandboxPermissions, setSandboxPermissions] = useState("");
   const [outputMode, setOutputMode] = useState("text");
   const lang = user?.language || localStorage.getItem("kodemamas_language") || "en";
 
@@ -46,26 +146,32 @@ export const PlaygroundPage = ({ user, onLogout, onLanguageChange }) => {
   }, []);
 
   const resetTemplate = () => {
-    setCode(templates[language]);
+    setCode(templates[language] || templates.html);
     setOutput(t(lang, "playground.resetDone"));
+    setSandboxDoc("");
+    setSandboxPermissions("");
     setOutputMode("text");
   };
 
   const runCode = () => {
     if (language === "html") {
-      setOutput(code);
-      setOutputMode("html");
+      const sanitized = sanitizeHtmlInput(code);
+      setSandboxDoc(buildSafeHtmlPreview(sanitized));
+      setSandboxPermissions("");
+      setOutput(t(lang, "playground.sandboxHtmlSafe"));
+      setOutputMode("sandbox");
       return;
     }
 
     if (language === "javascript") {
-      try {
-        const result = Function(`"use strict"; ${code}`)();
-        setOutput(result !== undefined ? String(result) : t(lang, "playground.jsDone"));
-      } catch (error) {
-        setOutput(`Error: ${error.message}`);
+      if (RESTRICTED_JS_PATTERN.test(code)) {
+        setOutput(t(lang, "playground.sandboxBlocked"));
+        setOutputMode("text");
+        return;
       }
-      setOutputMode("text");
+      setSandboxDoc(buildSafeJavaScriptSandbox(code, t(lang, "playground.sandboxTimeout"), t(lang, "playground.sandboxResult")));
+      setSandboxPermissions("allow-scripts");
+      setOutputMode("sandbox");
       return;
     }
 
@@ -80,6 +186,8 @@ export const PlaygroundPage = ({ user, onLogout, onLanguageChange }) => {
     } else {
       setOutput(t(lang, "playground.vbTip"));
     }
+    setSandboxDoc("");
+    setSandboxPermissions("");
     setOutputMode("text");
   };
 
@@ -124,8 +232,14 @@ export const PlaygroundPage = ({ user, onLogout, onLanguageChange }) => {
           <CardTitle className="text-lg">{t(lang, "playground.output")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {outputMode === "html" ? (
-            <iframe title="HTML Playground Output" srcDoc={output} className="h-52 w-full rounded-xl border border-stone-200 bg-white" data-testid="playground-output-iframe" />
+          {outputMode === "sandbox" ? (
+            <iframe
+              title="Secure Playground Output"
+              srcDoc={sandboxDoc}
+              sandbox={sandboxPermissions}
+              className="h-56 w-full rounded-xl border border-stone-200 bg-white"
+              data-testid="playground-output-iframe"
+            />
           ) : (
             <pre className="min-h-[130px] whitespace-pre-wrap rounded-xl bg-stone-900 p-3 text-xs text-green-300" data-testid="playground-output-text">
               {output}

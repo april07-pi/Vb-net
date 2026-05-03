@@ -80,10 +80,10 @@ export const OfflinePage = ({ user, onLogout, onSync, onLanguageChange }) => {
           {packs.length ? (
             <ul className="space-y-2">
               {packs.map((pack) => (
-                <li key={pack.courseId} className="rounded-xl bg-muted/45 p-3 text-sm" data-testid={`offline-pack-item-${pack.courseId}`}>
+                <li key={`${pack.courseId}-${pack.language}`} className="rounded-xl bg-muted/45 p-3 text-sm" data-testid={`offline-pack-item-${pack.courseId}-${pack.language}`}>
                   <p className="font-semibold">{pack.courseId}</p>
-                  <p className="text-xs text-muted-foreground" data-testid={`offline-pack-meta-${pack.courseId}`}>
-                    {pack.lessonCount} lessons • downloaded {new Date(pack.downloadedAt).toLocaleString()}
+                  <p className="text-xs text-muted-foreground" data-testid={`offline-pack-meta-${pack.courseId}-${pack.language}`}>
+                    {pack.lessonCount} lessons • {pack.language.toUpperCase()} • downloaded {new Date(pack.downloadedAt).toLocaleString()}
                   </p>
                 </li>
               ))}

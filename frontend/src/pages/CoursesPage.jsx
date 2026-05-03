@@ -19,7 +19,10 @@ export const CoursesPage = ({ user, onLogout, onLanguageChange }) => {
 
   const loadData = async () => {
     try {
-      const [courseResponse, profileResponse] = await Promise.all([api.get("/courses"), api.get("/profile")]);
+      const [courseResponse, profileResponse] = await Promise.all([
+        api.get("/courses", { params: { language: lang } }),
+        api.get("/profile"),
+      ]);
       setCourses(courseResponse.data);
       setCompletedLessons(profileResponse.data.user.completed_lessons || []);
     } catch (error) {
@@ -30,7 +33,7 @@ export const CoursesPage = ({ user, onLogout, onLanguageChange }) => {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [lang]);
 
   const courseProgress = (course) => {
     const total = course.lessons.length;
@@ -44,8 +47,8 @@ export const CoursesPage = ({ user, onLogout, onLanguageChange }) => {
 
   const downloadCourse = async (courseId) => {
     try {
-      const response = await api.post(`/offline/download/${courseId}`);
-      saveCoursePack(courseId, response.data);
+      const response = await api.post(`/offline/download/${courseId}`, null, { params: { language: lang } });
+      saveCoursePack(courseId, lang, response.data);
       toast.success(t(lang, "courses.downloadSuccess"));
     } catch (error) {
       toast.error(error.response?.data?.detail || "Download failed.");

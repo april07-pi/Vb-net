@@ -34,7 +34,7 @@ export const LessonPage = ({ user, onLogout, onLanguageChange }) => {
     const loadLesson = async () => {
       if (navigator.onLine) {
         try {
-          const response = await api.get(`/lessons/${courseId}/${lessonId}`);
+          const response = await api.get(`/lessons/${courseId}/${lessonId}`, { params: { language: lang } });
           setLesson(response.data);
           return;
         } catch {
@@ -42,7 +42,7 @@ export const LessonPage = ({ user, onLogout, onLanguageChange }) => {
         }
       }
 
-      const pack = getCoursePack(courseId);
+      const pack = getCoursePack(courseId, lang) || getCoursePack(courseId, "en");
       const offlineLesson = pack?.lessons?.find((item) => item.id === lessonId);
       if (offlineLesson) {
         setLesson(offlineLesson);

@@ -2,8 +2,10 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
 import asyncio
+import json
 import logging
 import os
+import re
 import uuid
 
 from dotenv import load_dotenv
@@ -38,8 +40,26 @@ MAMAAI_MODEL = "gpt-5.2"
 MAMAAI_TIMEOUT_SECONDS = 7
 MAMAAI_FAILURE_THRESHOLD = 2
 MAMAAI_COOLDOWN_SECONDS = 90
+TRANSLATION_TIMEOUT_SECONDS = 12
+TRANSLATION_BATCH_LIMIT = 3
 llm_failure_count = 0
 llm_cooldown_until: Optional[datetime] = None
+translation_semaphore = asyncio.Semaphore(TRANSLATION_BATCH_LIMIT)
+
+COMMUNITY_REPORT_THRESHOLD = 3
+COMMUNITY_BLOCKED_TERMS = {
+    "hate speech",
+    "kill yourself",
+    "porn",
+    "nude",
+    "rape",
+    "suicide",
+}
+COMMUNITY_WARN_TERMS = {
+    "stupid",
+    "idiot",
+    "useless",
+}
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
@@ -362,6 +382,22 @@ class CommunityPostCreate(BaseModel):
     category: str = "general"
 
 
+class CommunityReportRequest(BaseModel):
+    reason: str
+
+
+class CommunityModerationRequest(BaseModel):
+    action: str
+    note: Optional[str] = ""
+
+
+class CommunityReportResponse(BaseModel):
+    post_id: str
+    status: str
+    report_count: int
+    message: str
+
+
 class CommunityPost(BaseModel):
     id: str
     user_id: str
@@ -370,6 +406,8 @@ class CommunityPost(BaseModel):
     title: str
     content: str
     created_at: str
+    status: str = "visible"
+    report_count: int = 0
 
 
 class TutorChatRequest(BaseModel):
@@ -401,6 +439,12 @@ class CertificateResponse(BaseModel):
     completed_lessons: int
     completed_courses: int
     issued_at: str
+    message: str
+
+
+class TranslationPrewarmResponse(BaseModel):
+    language: str
+    translated_items: int
     message: str
 
 
@@ -605,6 +649,169 @@ async def llm_tutor_response(user_doc: Dict, message: str, language: str) -> Opt
         if llm_failure_count >= MAMAAI_FAILURE_THRESHOLD:
             llm_cooldown_until = datetime.now(timezone.utc) + timedelta(seconds=MAMAAI_COOLDOWN_SECONDS)
         return None
+
+
+def extract_json_object(text: str) -> Dict:
+    if not text:
+        return {}
+    try:
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else {}
+    except Exception:
+        match = re.search(r"\{[\s\S]*\}", text)
+        if not match:
+            return {}
+        try:
+            parsed = json.loads(match.group(0))
+            return parsed if isinstance(parsed, dict) else {}
+        except Exception:
+            return {}
+
+
+def normalize_language_code(language: Optional[str]) -> str:
+    if not language:
+        return "en"
+    candidate = language.strip().lower()
+    return candidate if candidate in supported_language_codes() else "en"
+
+
+async def llm_translate_fields(cache_key: str, payload: Dict[str, str], language: str, context: str) -> Dict[str, str]:
+    language_code = normalize_language_code(language)
+    if language_code == "en":
+        return payload
+
+    signature = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    cached = await db.content_translations.find_one(
+        {
+            "cache_key": cache_key,
+            "language": language_code,
+            "signature": signature,
+        },
+        {"_id": 0, "translated": 1},
+    )
+    if cached and isinstance(cached.get("translated"), dict):
+        translated = cached["translated"]
+        return {key: str(translated.get(key, value)) for key, value in payload.items()}
+
+    if not (EMERGENT_LLM_KEY and LlmChat and UserMessage):
+        return payload
+
+    language_label = next((item["label"] for item in LANGUAGE_OPTIONS if item["code"] == language_code), "English")
+    session_id = re.sub(r"[^a-zA-Z0-9_-]", "-", f"translate-{cache_key}-{language_code}")[:120]
+    system_message = (
+        "You are an expert educational translator. Translate beginner coding content accurately and naturally. "
+        "Keep code snippets and syntax terms untouched. Return only JSON."
+    )
+    prompt = (
+        f"Target language: {language_label} ({language_code})\n"
+        f"Content context: {context}\n"
+        "Translate this JSON object values while keeping keys unchanged. Preserve technical keywords if needed.\n"
+        f"JSON input: {json.dumps(payload, ensure_ascii=False)}\n"
+        "Return only a JSON object with the exact same keys."
+    )
+
+    try:
+        async with translation_semaphore:
+            chat = LlmChat(
+                api_key=EMERGENT_LLM_KEY,
+                session_id=session_id,
+                system_message=system_message,
+            ).with_model(MAMAAI_PROVIDER, MAMAAI_MODEL)
+            response_text = await asyncio.wait_for(
+                chat.send_message(UserMessage(text=prompt)),
+                timeout=TRANSLATION_TIMEOUT_SECONDS,
+            )
+
+        translated_raw = extract_json_object(str(response_text))
+        translated_payload = {
+            key: str(translated_raw.get(key, value))
+            for key, value in payload.items()
+        }
+        await db.content_translations.update_one(
+            {
+                "cache_key": cache_key,
+                "language": language_code,
+                "signature": signature,
+            },
+            {
+                "$set": {
+                    "translated": translated_payload,
+                    "updated_at": utc_iso_now(),
+                }
+            },
+            upsert=True,
+        )
+        return translated_payload
+    except Exception:
+        return payload
+
+
+async def localize_lesson(course_id: str, lesson: Dict, language: str) -> Dict:
+    translated_fields = await llm_translate_fields(
+        cache_key=f"lesson:{course_id}:{lesson.get('id', 'unknown')}",
+        payload={
+            "title": lesson.get("title", ""),
+            "explanation": lesson.get("explanation", ""),
+            "exercise_prompt": lesson.get("exercise_prompt", ""),
+        },
+        language=language,
+        context=f"Coding lesson in course {course_id}",
+    )
+    localized = {
+        **lesson,
+        "title": translated_fields["title"],
+        "explanation": translated_fields["explanation"],
+        "exercise_prompt": translated_fields["exercise_prompt"],
+    }
+    return localized
+
+
+async def localize_course(course: Dict, language: str) -> Dict:
+    course_translated = await llm_translate_fields(
+        cache_key=f"course:{course.get('id', 'unknown')}",
+        payload={
+            "title": course.get("title", ""),
+            "description": course.get("description", ""),
+        },
+        language=language,
+        context="Course title and summary",
+    )
+
+    lessons = course.get("lessons", [])
+    localized_lessons = await asyncio.gather(
+        *[localize_lesson(course.get("id", "course"), lesson, language) for lesson in lessons]
+    )
+    return {
+        **course,
+        "title": course_translated["title"],
+        "description": course_translated["description"],
+        "lessons": localized_lessons,
+    }
+
+
+def evaluate_post_risk(title: str, content: str) -> Dict:
+    combined = f"{title} {content}".lower()
+    blocked_hits = [term for term in COMMUNITY_BLOCKED_TERMS if term in combined]
+    warning_hits = [term for term in COMMUNITY_WARN_TERMS if term in combined]
+
+    spam_score = 0
+    if len(re.findall(r"https?://", combined)) > 2:
+        spam_score += 1
+    if re.search(r"(.)\1{7,}", combined):
+        spam_score += 1
+    if len(combined) > 3000:
+        spam_score += 1
+
+    return {
+        "blocked": bool(blocked_hits),
+        "blocked_hits": blocked_hits,
+        "warning_hits": warning_hits,
+        "spam_score": spam_score,
+    }
+
+
+def can_moderate(current_user: Dict) -> bool:
+    return int(current_user.get("xp", 0)) >= 250
 
 
 def evaluate_answer(answer: str, keywords: List[str]) -> bool:
@@ -866,28 +1073,63 @@ async def complete_mission(mission_id: str, current_user: Dict = Depends(get_use
 
 
 @api_router.get("/courses", response_model=List[Course])
-async def get_courses() -> List[Course]:
+async def get_courses(language: str = Query(default="en", max_length=10)) -> List[Course]:
     courses = await db.courses.find({}, {"_id": 0}).sort("order", 1).to_list(50)
-    return [Course(**course) for course in courses]
+    lang = normalize_language_code(language)
+    localized_courses = await asyncio.gather(*[localize_course(course, lang) for course in courses])
+    return [Course(**course) for course in localized_courses]
 
 
 @api_router.get("/courses/{course_id}", response_model=Course)
-async def get_course(course_id: str) -> Course:
+async def get_course(course_id: str, language: str = Query(default="en", max_length=10)) -> Course:
     course = await db.courses.find_one({"id": course_id}, {"_id": 0})
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
-    return Course(**course)
+    localized = await localize_course(course, normalize_language_code(language))
+    return Course(**localized)
 
 
 @api_router.get("/lessons/{course_id}/{lesson_id}", response_model=Lesson)
-async def get_lesson(course_id: str, lesson_id: str) -> Lesson:
+async def get_lesson(course_id: str, lesson_id: str, language: str = Query(default="en", max_length=10)) -> Lesson:
     course = await db.courses.find_one({"id": course_id}, {"_id": 0})
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
     lesson = next((item for item in course.get("lessons", []) if item.get("id") == lesson_id), None)
     if not lesson:
         raise HTTPException(status_code=404, detail="Lesson not found")
-    return Lesson(**lesson)
+    localized = await localize_lesson(course_id, lesson, normalize_language_code(language))
+    return Lesson(**localized)
+
+
+@api_router.post("/translations/prewarm", response_model=TranslationPrewarmResponse)
+async def prewarm_translations(
+    language: str = Query(default="all", max_length=10),
+    current_user: Dict = Depends(get_user_or_401),
+) -> TranslationPrewarmResponse:
+    if int(current_user.get("xp", 0)) < 50:
+        raise HTTPException(status_code=403, detail="Earn at least 50 XP to trigger prewarm")
+
+    languages_to_process = []
+    if language == "all":
+        languages_to_process = [item["code"] for item in LANGUAGE_OPTIONS]
+    else:
+        languages_to_process = [normalize_language_code(language)]
+
+    courses = await db.courses.find({}, {"_id": 0}).to_list(50)
+    translated_items = 0
+    for lang in languages_to_process:
+        if lang == "en":
+            continue
+        for course in courses:
+            localized = await localize_course(course, lang)
+            translated_items += 1 + len(localized.get("lessons", []))
+
+    target = "all-11" if language == "all" else normalize_language_code(language)
+    return TranslationPrewarmResponse(
+        language=target,
+        translated_items=translated_items,
+        message="Translation cache prewarm complete",
+    )
 
 
 @api_router.post("/lessons/complete", response_model=CompletionResponse)
@@ -936,7 +1178,7 @@ async def get_posts(
     search: str = Query(default="", max_length=120),
     category: str = Query(default="all", max_length=40),
 ) -> List[CommunityPost]:
-    query_filter: Dict = {}
+    query_filter: Dict = {"status": {"$in": ["visible"]}}
     if category and category != "all":
         query_filter["category"] = category
     if search:
@@ -951,6 +1193,10 @@ async def get_posts(
     for post in posts:
         if not post.get("category"):
             post["category"] = "general"
+        if not post.get("status"):
+            post["status"] = "visible"
+        if "report_count" not in post:
+            post["report_count"] = len(post.get("reports", []))
         normalized_posts.append(CommunityPost(**post))
     return normalized_posts
 
@@ -961,17 +1207,130 @@ async def create_post(payload: CommunityPostCreate, current_user: Dict = Depends
     if normalized_category not in {"general", "question", "project", "help"}:
         normalized_category = "general"
 
+    title = payload.title.strip()
+    content = payload.content.strip()
+    risk = evaluate_post_risk(title, content)
+    if risk["blocked"]:
+        raise HTTPException(status_code=400, detail="Post blocked by safety filter. Please remove harmful words.")
+
+    status_value = "hidden" if risk["spam_score"] >= 2 else "visible"
+    moderation_flags = [*risk.get("warning_hits", [])]
+    if risk["spam_score"] >= 2:
+        moderation_flags.append("spam-risk")
+
     post = {
         "id": str(uuid.uuid4()),
         "user_id": current_user["id"],
         "user_name": current_user["name"],
         "category": normalized_category,
-        "title": payload.title.strip(),
-        "content": payload.content.strip(),
+        "title": title,
+        "content": content,
+        "status": status_value,
+        "report_count": 0,
+        "reports": [],
+        "moderation_flags": moderation_flags,
         "created_at": utc_iso_now(),
     }
     await db.posts.insert_one(post)
     return CommunityPost(**post)
+
+
+@api_router.post("/community/posts/{post_id}/report", response_model=CommunityReportResponse)
+async def report_post(
+    post_id: str,
+    payload: CommunityReportRequest,
+    current_user: Dict = Depends(get_user_or_401),
+) -> CommunityReportResponse:
+    post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+    if post.get("user_id") == current_user["id"]:
+        raise HTTPException(status_code=400, detail="You cannot report your own post")
+
+    existing_reports = post.get("reports", [])
+    if any(item.get("user_id") == current_user["id"] for item in existing_reports):
+        return CommunityReportResponse(
+            post_id=post_id,
+            status=post.get("status", "visible"),
+            report_count=len(existing_reports),
+            message="You already reported this post",
+        )
+
+    new_report = {
+        "id": str(uuid.uuid4()),
+        "user_id": current_user["id"],
+        "reason": payload.reason.strip()[:160],
+        "created_at": utc_iso_now(),
+    }
+    updated_reports = [*existing_reports, new_report]
+    report_count = len(updated_reports)
+    status_value = "hidden" if report_count >= COMMUNITY_REPORT_THRESHOLD else post.get("status", "visible")
+
+    await db.posts.update_one(
+        {"id": post_id},
+        {
+            "$set": {
+                "reports": updated_reports,
+                "report_count": report_count,
+                "status": status_value,
+                "updated_at": utc_iso_now(),
+            }
+        },
+    )
+
+    message = "Report submitted. Thank you for keeping the community safe."
+    if status_value == "hidden":
+        message = "Post auto-hidden after multiple reports. Moderation review pending."
+    return CommunityReportResponse(
+        post_id=post_id,
+        status=status_value,
+        report_count=report_count,
+        message=message,
+    )
+
+
+@api_router.post("/community/posts/{post_id}/moderate", response_model=CommunityReportResponse)
+async def moderate_post(
+    post_id: str,
+    payload: CommunityModerationRequest,
+    current_user: Dict = Depends(get_user_or_401),
+) -> CommunityReportResponse:
+    if not can_moderate(current_user):
+        raise HTTPException(status_code=403, detail="You need at least 250 XP to moderate posts")
+
+    post = await db.posts.find_one({"id": post_id}, {"_id": 0})
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    action = payload.action.strip().lower()
+    next_status = post.get("status", "visible")
+    if action == "restore":
+        next_status = "visible"
+    elif action == "hide":
+        next_status = "hidden"
+    elif action == "remove":
+        next_status = "removed"
+    else:
+        raise HTTPException(status_code=400, detail="Action must be restore, hide, or remove")
+
+    await db.posts.update_one(
+        {"id": post_id},
+        {
+            "$set": {
+                "status": next_status,
+                "moderated_by": current_user["id"],
+                "moderation_note": payload.note.strip()[:200],
+                "updated_at": utc_iso_now(),
+            }
+        },
+    )
+
+    return CommunityReportResponse(
+        post_id=post_id,
+        status=next_status,
+        report_count=int(post.get("report_count", len(post.get("reports", [])))),
+        message=f"Post moderation action applied: {action}",
+    )
 
 
 @api_router.post("/tutor/chat", response_model=TutorChatResponse)
@@ -1045,12 +1404,13 @@ async def generate_certificate(current_user: Dict = Depends(get_user_or_401)) ->
 
 
 @api_router.post("/offline/download/{course_id}", response_model=OfflinePackResponse)
-async def download_course_pack(course_id: str) -> OfflinePackResponse:
-    course = await db.courses.find_one({"id": course_id}, {"_id": 0, "lessons": 1})
+async def download_course_pack(course_id: str, language: str = Query(default="en", max_length=10)) -> OfflinePackResponse:
+    course = await db.courses.find_one({"id": course_id}, {"_id": 0, "lessons": 1, "id": 1, "title": 1, "description": 1, "order": 1})
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
 
-    lessons = [Lesson(**lesson) for lesson in course.get("lessons", [])]
+    localized_course = await localize_course(course, normalize_language_code(language))
+    lessons = [Lesson(**lesson) for lesson in localized_course.get("lessons", [])]
     return OfflinePackResponse(
         course_id=course_id,
         downloaded_at=utc_iso_now(),
